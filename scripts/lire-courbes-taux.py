@@ -221,26 +221,33 @@ def rang_de_preference(nom):
 
 def main(dossier, sortie=None):
     # L'arborescence partagée est année / mois / fichiers : on descend.
-    fichiers = sorted(Path(dossier).rglob("*.xls*"))
-    fichiers = [
-        f
-        for f in fichiers
-        if "courbe" in sans_accent(f.name) and not f.name.startswith("~$")
-    ]
+    #
+    # On ne filtre **pas** sur le nom. Le partage mélange au moins trois
+    # conventions — `COURBES-DE-TAUX-au-28.08.2026`, `Copie-de-…` et
+    # `YC-02.janv_.26` — et un filtre sur « courbe » écartait silencieusement
+    # les quinze fichiers `YC-…`, qui comblent précisément les trous de 2026.
+    # C'est le contenu qui décide : un classeur sans onglet pays reconnu est
+    # ignoré, et on le dit.
+    fichiers = sorted(
+        f for f in Path(dossier).rglob("*.xls*") if not f.name.startswith("~$")
+    )
     if not fichiers:
-        print(f"aucun classeur « COURBES-DE-TAUX » sous {dossier}")
+        print(f"aucun classeur sous {dossier}")
         return 1
 
     print(f"{len(fichiers)} classeurs trouvés sous {dossier}\n")
 
     releves, origine, doublons = {}, {}, []
-    illisibles = 0
+    illisibles, hors_sujet = 0, []
     for f in sorted(fichiers, key=lambda x: rang_de_preference(x.name)):
         try:
             quand, points = lire_classeur(f)
         except Exception as e:  # un classeur abîmé ne doit pas tout arrêter
             print(f"  ILLISIBLE  {f.name[:58]:<60} {str(e)[:50]}")
             illisibles += 1
+            continue
+        if not points:
+            hors_sujet.append(f.name)
             continue
         if not quand:
             print(f"  SANS DATE  {f.name[:58]}")
@@ -262,6 +269,12 @@ def main(dossier, sortie=None):
             print(f"   {quand}  {nom[:62]}")
         if len(doublons) > 8:
             print(f"   … et {len(doublons) - 8} autres")
+    if hors_sujet:
+        print(f"\n{len(hors_sujet)} classeurs sans onglet pays reconnu, ignorés :")
+        for nom in hors_sujet[:6]:
+            print(f"   {nom[:66]}")
+        if len(hors_sujet) > 6:
+            print(f"   … et {len(hors_sujet) - 6} autres")
     if illisibles:
         print(f"\n{illisibles} classeurs illisibles")
 

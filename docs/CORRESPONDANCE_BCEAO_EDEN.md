@@ -221,17 +221,46 @@ même semaine compterait deux fois et sa variation tomberait à zéro. Il
 signale aussi les interruptions de plus de dix jours, qui dénoncent une
 semaine manquante.
 
-Mesuré sur les deux classeurs disponibles en local :
+### Ce que la série contient, mesuré sur les 406 classeurs
 
-| Classeur | Points | Pays |
+Le partage complet a été traité le 2026-11-22. **Les 406 classeurs se lisent
+tous**, sans exception, et donnent **400 relevés distincts du 2018-12-31 au
+2026-11-06** — six doublons de date écartés.
+
+| Année | Relevés | Sur ~52 semaines |
 |---|---|---|
-| 2024-04-08 | 109 | 8 |
-| 2026-08-14 | 117 | 8 |
+| 2018 | 1 | décembre seulement |
+| 2019 | 50 | |
+| 2020 | 53 | |
+| 2021 | 52 | |
+| 2022 | 51 | |
+| 2023 | 51 | |
+| 2024 | 48 | |
+| 2025 | 51 | |
+| 2026 | 43 | sur 45 semaines écoulées |
 
-**La structure interne est identique entre 2024 et 2026** — seuls l'ordre des
-onglets et la grille des maturités changent, et le lecteur ne présume ni l'un
-ni l'autre. Reste à vérifier celle des classeurs d'avant 2019, dont le nom et
-la taille diffèrent nettement.
+La série est donc **complète à deux ou trois semaines près par an**, et à jour :
+le dernier relevé date du 6 novembre 2026. Neuf interruptions de plus de dix
+jours subsistent, dont une de 31 jours en août 2024.
+
+Le dernier arrêté porte **122 points sur les huit États**, et les 122 ont une
+variation hebdomadaire calculée, de **-18 à +7 points de base** — l'ordre de
+grandeur attendu d'une courbe souveraine d'une semaine sur l'autre, à comparer
+au « -8 bps » écrit à la main dans la maquette.
+
+**Trois conventions de nommage cohabitent**, et c'est un piège : outre
+`COURBES-DE-TAUX-au-28.08.2026` et ses `Copie-de-` / `(1)`, quinze fichiers
+suivent un schéma `YC-02.janv_.26.xlsx`. Une première version du lecteur
+filtrait sur le mot « courbe » dans le nom et les écartait **sans rien
+signaler** — or ces quinze-là comblent précisément les trous de 2026, qui
+passait de 29 à 43 relevés une fois le filtre retiré. Le lecteur ne regarde
+donc plus le nom du tout : il ouvre chaque classeur et ignore ceux qui n'ont
+aucun onglet pays reconnu.
+
+Le classeur de 2018, de nom et de taille très différents
+(`UMOA_Courbes_Taux_31-12-2018.xlsx`, 420 Ko contre 156 Ko), **se lit avec le
+même code** : 71 points sur sept États, le Burkina n'y figurant pas encore. La
+structure interne est donc stable sur les huit années.
 
 Deux points de méthode :
 
