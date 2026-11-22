@@ -1,12 +1,20 @@
 """Lecteur des courbes de taux UMOA-Titres.
 
-UMOA-Titres publie chaque mois un classeur `COURBES-DE-TAUX...xlsx` portant,
-pour chacun des huit États de l'Union, la courbe des taux souverains : une
-ligne par maturité, deux colonnes — le taux zéro coupon et le taux après
-lissage. Ce script transforme un dossier de ces classeurs en un JSON que
+UMOA-Titres publie un classeur `COURBES-DE-TAUX...xlsx` portant, pour chacun
+des huit États de l'Union, la courbe des taux souverains : une ligne par
+maturité, deux colonnes — le taux zéro coupon et le taux après lissage. Ce
+script transforme une arborescence de ces classeurs en un JSON que
 `sovereign_yields` peut recevoir.
 
     python -I scripts/lire-courbes-taux.py <dossier> [sortie.json]
+
+Le dossier est parcouru **récursivement** : le partage de la direction range
+les classeurs en `<année>/<mois>/`, et il y en a **un par semaine**, pas un
+par mois — août 2026 en compte quatre. Les noms ne sont pas réguliers pour
+autant : « Copie-de-… », « … (1).xlsx », et un schéma entièrement différent
+avant 2019 (`UMOA_Courbes_Taux_31-12-2018.xlsx`). Le script se repère donc
+sur la date lue **dans** le classeur, pas sur le nom du fichier, et écarte
+les doublons de date.
 
 Pourquoi un script Python dans un dépôt JavaScript
 --------------------------------------------------
@@ -198,26 +206,64 @@ def lire_classeur(chemin):
     return date_du_classeur(chemin, brutes), points
 
 
+def rang_de_preference(nom):
+    """Départage deux classeurs portant la même date.
+
+    Le dossier partagé contient des doublons — un « (1) » laissé par un
+    second téléchargement, un « Copie de » produit par Drive. Ils portent la
+    même date et souvent la même taille. On garde le nom le plus propre,
+    faute de quoi la même semaine compterait deux fois et la variation
+    hebdomadaire tomberait à zéro.
+    """
+    n = sans_accent(nom)
+    return (1 if "copie" in n else 0, 1 if re.search(r"\(\d+\)", nom) else 0, len(nom))
+
+
 def main(dossier, sortie=None):
-    fichiers = sorted(Path(dossier).glob("*.xls*"))
-    fichiers = [f for f in fichiers if "courbe" in sans_accent(f.name)]
+    # L'arborescence partagée est année / mois / fichiers : on descend.
+    fichiers = sorted(Path(dossier).rglob("*.xls*"))
+    fichiers = [
+        f
+        for f in fichiers
+        if "courbe" in sans_accent(f.name) and not f.name.startswith("~$")
+    ]
     if not fichiers:
-        print(f"aucun classeur « COURBES-DE-TAUX » dans {dossier}")
+        print(f"aucun classeur « COURBES-DE-TAUX » sous {dossier}")
         return 1
 
-    releves = {}
-    for f in fichiers:
+    print(f"{len(fichiers)} classeurs trouvés sous {dossier}\n")
+
+    releves, origine, doublons = {}, {}, []
+    illisibles = 0
+    for f in sorted(fichiers, key=lambda x: rang_de_preference(x.name)):
         try:
             quand, points = lire_classeur(f)
         except Exception as e:  # un classeur abîmé ne doit pas tout arrêter
-            print(f"  {f.name} : ILLISIBLE — {str(e)[:80]}")
+            print(f"  ILLISIBLE  {f.name[:58]:<60} {str(e)[:50]}")
+            illisibles += 1
             continue
         if not quand:
-            print(f"  {f.name} : date introuvable, ignoré")
+            print(f"  SANS DATE  {f.name[:58]}")
+            continue
+        if quand in releves:
+            doublons.append((quand, f.name))
             continue
         releves[quand] = points
-        pays = len({p['countryCode'] for p in points})
-        print(f"  {quand}  {f.name[:46]:<48} {len(points):>4} points · {pays} pays")
+        origine[quand] = f.name
+
+    for quand in sorted(releves):
+        points = releves[quand]
+        pays = len({p["countryCode"] for p in points})
+        print(f"  {quand}  {len(points):>4} points · {pays} pays   {origine[quand][:50]}")
+
+    if doublons:
+        print(f"\n{len(doublons)} doublons écartés (même date qu'un classeur déjà lu) :")
+        for quand, nom in doublons[:8]:
+            print(f"   {quand}  {nom[:62]}")
+        if len(doublons) > 8:
+            print(f"   … et {len(doublons) - 8} autres")
+    if illisibles:
+        print(f"\n{illisibles} classeurs illisibles")
 
     if not releves:
         return 1
@@ -262,12 +308,27 @@ def main(dossier, sortie=None):
     }
 
     print()
+    print(f"relevés distincts  : {len(dates)}  de {dates[0]} à {dates[-1]}")
     print(f"arrêté retenu      : {dernier}")
     print(f"comparé à          : {precedent or '— (un seul relevé)'}")
     print(f"points de la courbe: {len(courbe)}")
     manquants = sum(1 for c in courbe if c["changeBps"] is None)
     if manquants:
         print(f"variations absentes: {manquants} (maturité sans équivalent au relevé précédent)")
+
+    # Les classeurs sont hebdomadaires : un trou de plus de dix jours entre
+    # deux relevés signale une semaine manquante, pas un rythme mensuel.
+    trous = []
+    for a, b in zip(dates, dates[1:]):
+        ecart = (date.fromisoformat(b) - date.fromisoformat(a)).days
+        if ecart > 10:
+            trous.append((a, b, ecart))
+    if trous:
+        print(f"interruptions      : {len(trous)} (plus de dix jours entre deux relevés)")
+        for a, b, j in trous[:6]:
+            print(f"   {a} → {b}   {j} jours")
+        if len(trous) > 6:
+            print(f"   … et {len(trous) - 6} autres")
 
     if sortie:
         Path(sortie).write_text(
@@ -278,6 +339,12 @@ def main(dossier, sortie=None):
 
 
 if __name__ == "__main__":
+    # La console Windows est en cp1252 par défaut, et un simple « → » y fait
+    # lever une UnicodeEncodeError au beau milieu d'un traitement réussi.
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
     if len(sys.argv) < 2:
         print(__doc__)
         sys.exit(2)

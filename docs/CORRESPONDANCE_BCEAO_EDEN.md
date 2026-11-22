@@ -194,31 +194,51 @@ disponible par série se vérifiera extracteur en main.
 
 ## UMOA-Titres — les courbes de taux
 
-UMOA-Titres publie chaque mois un classeur `COURBES-DE-TAUX…xlsx`. Un onglet
-par État, une ligne par maturité, deux colonnes : **taux zéro coupon** et
-**taux après lissage**. Les taux y sont stockés en **fractions** — `0,0984`
-vaut 9,84 %.
+UMOA-Titres publie un classeur `COURBES-DE-TAUX…xlsx` par **semaine**. Un
+onglet par État, une ligne par maturité, deux colonnes : **taux zéro coupon**
+et **taux après lissage**. Les taux y sont stockés en **fractions** —
+`0,0984` vaut 9,84 %.
 
-`scripts/lire-courbes-taux.py` lit un dossier de ces classeurs et rend le JSON
-attendu par `sovereign_yields`. Mesuré sur les deux classeurs fournis :
+Le partage de la direction (dossier Drive « Courbes de Taux ») couvre
+**2018 à 2026**, rangé en `<année>/<mois>/`. Deux constats relevés en
+parcourant le partage, et qui comptent pour l'import :
+
+- **Le rythme est hebdomadaire, pas mensuel.** Août 2026 contient quatre
+  classeurs — les 14, 21 et 28. Les dossiers sont mensuels, leur contenu ne
+  l'est pas. La variation d'un relevé au suivant est donc une variation
+  hebdomadaire.
+- **Les noms ne sont pas réguliers.** On trouve des doublons laissés par un
+  second téléchargement (`… (1).xlsx`), des copies produites par Drive
+  (`Copie-de-…`), et avant 2019 un schéma entièrement différent
+  (`UMOA_Courbes_Taux_31-12-2018.xlsx`). 2018 ne porte d'ailleurs que
+  décembre.
+
+`scripts/lire-courbes-taux.py` lit une arborescence de ces classeurs et rend
+le JSON attendu par `sovereign_yields`. Il descend récursivement, se repère
+sur la date lue **dans** le classeur plutôt que sur le nom du fichier, et
+écarte les doublons de date en gardant le nom le plus propre — sans quoi une
+même semaine compterait deux fois et sa variation tomberait à zéro. Il
+signale aussi les interruptions de plus de dix jours, qui dénoncent une
+semaine manquante.
+
+Mesuré sur les deux classeurs disponibles en local :
 
 | Classeur | Points | Pays |
 |---|---|---|
 | 2024-04-08 | 109 | 8 |
 | 2026-08-14 | 117 | 8 |
 
-**La structure est identique entre 2024 et 2026** — seuls l'ordre des onglets
-et la grille des maturités changent, et le lecteur ne présume ni l'un ni
-l'autre. Il lit la date dans le classeur lui-même (numéro de série Excel) et
-retombe sur le nom du fichier.
+**La structure interne est identique entre 2024 et 2026** — seuls l'ordre des
+onglets et la grille des maturités changent, et le lecteur ne présume ni l'un
+ni l'autre. Reste à vérifier celle des classeurs d'avant 2019, dont le nom et
+la taille diffèrent nettement.
 
 Deux points de méthode :
 
-- **La variation en points de base devient calculable.** Le script compare le
-  dernier relevé au précédent, par couple (pays, maturité). La maquette
-  affiche aujourd'hui `-8 bps` écrit à la main. Avec des relevés mensuels
-  consécutifs, ces écarts auront un sens ; sur deux classeurs distants de
-  vingt-huit mois, ils sont grands et ne veulent rien dire.
+- **La variation en points de base devient calculable.** La maquette affiche
+  aujourd'hui `-8 bps` écrit à la main. Sur deux classeurs distants de
+  vingt-huit mois les écarts sont énormes et ne veulent rien dire ; sur des
+  relevés hebdomadaires consécutifs, ils auront un sens.
 - **Quelle colonne afficher ?** Le script conserve les deux. Le taux après
   lissage est celui que la courbe officielle présente, et c'est le défaut
   retenu pour `yieldRate` ; le zéro coupon reste à côté. À confirmer.
