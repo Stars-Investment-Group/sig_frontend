@@ -24,7 +24,10 @@ import { apiFetch } from "@/api/client";
  * remplie de chiffres fabriques, sans le moindre signal.
  * ========================================================================= */
 
-export type UserRole = "USER" | "ADMIN" | (string & {});
+export type UserRole = "USER" | "ADMIN" | "ANALYSTE" | (string & {});
+
+/** Les deux offres du produit, telles que l'ecran les distingue. */
+export type PlanCompte = "gratuit" | "pro";
 
 /** Le profil tel que le backend le rend, prive de ses deux hachages. */
 export interface AuthUser {
@@ -164,4 +167,41 @@ export function initialsOf(user: AuthUser): string {
 export function displayNameOf(user: AuthUser): string {
   const full = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
   return full || user.email;
+}
+
+/* =========================================================================
+ * L'offre d'un compte — le seul endroit ou le niveau D se decide.
+ *
+ * Releve dans `prisma/schema.prisma` le 2026-11-23 : le modele `User` n'a
+ * **aucun champ d'abonnement**. Il a un `role` (`RoleUser` = USER | ADMIN |
+ * ANALYSTE), que `/auth/login`, `/auth/register` et `/auth/me` renvoient
+ * bien, et que le JWT porte. Mais ces trois valeurs decrivent **l'equipe**,
+ * pas l'offre vendue : un ANALYSTE est un analyste de SIG, pas un client
+ * payant, et `register()` force `RoleUser.USER` en dur pour tout le monde.
+ *
+ * D'ou les deux regles ci-dessous, et la seconde est la seule honnete tant
+ * que la donnee manque :
+ *
+ *   1. Si le backend expose un jour un champ `plan`, il gagne. La lecture est
+ *      defensive — le champ n'existe pas encore dans le type — pour que
+ *      l'ajout cote serveur suffise, sans retoucher l'ecran.
+ *   2. Sinon, seuls ADMIN et ANALYSTE passent : l'equipe voit tout. Un
+ *      compte client, toujours `USER`, est donc **gratuit**, et le restera
+ *      jusqu'a ce qu'un champ d'abonnement existe.
+ *
+ * Consequence a assumer, pas a cacher : aujourd'hui aucun compte cree par
+ * inscription ne peut ouvrir une page D. C'est voulu — inventer un abonne
+ * reviendrait a ouvrir du contenu vendu a n'importe qui, ce que `access.ts`
+ * explique en commentant son defaut.
+ * ========================================================================= */
+export function planOf(user: AuthUser | null): PlanCompte {
+  if (!user) return "gratuit";
+
+  const annonce = (user as { plan?: unknown; subscription?: unknown }).plan
+    ?? (user as { subscription?: unknown }).subscription;
+  if (typeof annonce === "string" && /^pro$|^premium$|^abonn/i.test(annonce)) {
+    return "pro";
+  }
+
+  return user.role === "ADMIN" || user.role === "ANALYSTE" ? "pro" : "gratuit";
 }

@@ -15,10 +15,13 @@ import {
   meRequest,
   refreshRequest,
   registerRequest,
+  planOf,
   type AuthUser,
+  type PlanCompte,
   type RegisterInput,
   type Tokens,
 } from "@/api/auth";
+import type { AccessLevel } from "@/auth/access";
 
 /* =========================================================================
  * La session.
@@ -59,6 +62,14 @@ export type AuthStatus = "offline" | "loading" | "anonymous" | "authenticated";
 interface AuthValue {
   status: AuthStatus;
   user: AuthUser | null;
+  /**
+   * L'offre du compte courant.
+   *
+   * Hors ligne elle vaut `"pro"` : la demonstration publiee n'a pas de
+   * backend, donc pas d'abonnement a vendre, et tout refuser n'y protegerait
+   * aucune donnee reelle — c'est la meme logique que `gated`.
+   */
+  plan: PlanCompte;
   /** `true` des que le cloisonnement doit etre applique (donc hors demo). */
   gated: boolean;
   login(email: string, password: string): Promise<void>;
@@ -278,6 +289,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       status,
       user,
+      plan: status === "offline" ? "pro" : planOf(user),
       gated: status !== "offline",
       login,
       register,
@@ -322,4 +334,47 @@ export function useAccessState(): "granted" | "locked" | "pending" {
   if (status === "offline" || status === "authenticated") return "granted";
   if (status === "loading") return "pending";
   return "locked";
+}
+
+/** `true` quand le compte courant ouvre les pages de niveau D. */
+export function useIsPro(): boolean {
+  return useAuth().plan === "pro";
+}
+
+/**
+ * L'etat d'acces pour un niveau donne — la reponse complete, en un endroit.
+ *
+ * Quatre reponses, parce que le niveau D en demande une quatrieme :
+ *
+ *   « pending »  la session se rouvre, on ne sait pas encore.
+ *   « granted »  ouvert.
+ *   « locked »   il manque un **compte** : l'invitation est de se connecter.
+ *   « upgrade »  le compte existe, il manque l'**abonnement**.
+ *
+ * Distinguer les deux derniers n'est pas cosmetique, c'est ce qui evite une
+ * boucle. Un compte gratuit sur `/screener` renvoye vers `/login` y
+ * arriverait **deja connecte** ; l'ecran de connexion le renverrait aussitot
+ * vers son `next`, c'est-a-dire `/screener`, qui le renverrait a `/login`.
+ * L'utilisateur tournerait en rond sans jamais lire la raison. « upgrade »
+ * affiche donc l'offre sur place, et ne redirige rien.
+ */
+export function useAccessFor(
+  level: AccessLevel
+): "granted" | "locked" | "upgrade" | "pending" {
+  const { status, plan } = useAuth();
+
+  // Hors ligne : ni compte ni abonnement possibles, et aucune donnee reelle
+  // a couvrir. Tout s'ouvre, comme pour `useHasAccount`.
+  if (status === "offline") return "granted";
+  if (status === "loading") return "pending";
+
+  // A et B n'exigent rien de la session a l'echelle de la page : le detail
+  // de B est garde separement, par `<DetailPrive>`.
+  if (level === "A" || level === "B") return "granted";
+
+  // Le compte d'abord, l'offre ensuite — l'ordre compte : proposer
+  // l'abonnement a un anonyme lui cacherait qu'il doit d'abord s'inscrire.
+  if (status !== "authenticated") return "locked";
+  if (level === "D" && plan !== "pro") return "upgrade";
+  return "granted";
 }

@@ -32,7 +32,7 @@ import { useI18n } from "@/lib/i18n";
 import { WATCHED_COUNTRIES } from "@/data/watchlist";
 import { useAlerts } from "@/data/alerts";
 import { cn } from "@/lib/utils";
-import { useAccessState, useHasAccount } from "@/auth/AuthContext";
+import { useAccessState, useHasAccount, useIsPro } from "@/auth/AuthContext";
 import { UserMenu } from "@/auth/UserMenu";
 import { accessOf } from "@/auth/access";
 import { usePageAccessAttr } from "@/auth/Gate";
@@ -151,6 +151,36 @@ const NAV_I18N: Record<string, Record<string, string>> = {
   },
 };
 
+/**
+ * Le marqueur d'une entree reservee, dans la sidebar.
+ *
+ * Deux marques distinctes pour deux manques distincts : le cadenas dit qu'il
+ * faut un compte, la pastille « Pro » qu'il faut l'abonnement. Les confondre
+ * enverrait un abonne potentiel vers un formulaire d'inscription qu'il a deja
+ * rempli.
+ */
+function Marque({ quoi }: { quoi: "compte" | "pro" | null }) {
+  if (quoi === null) return null;
+
+  if (quoi === "pro") {
+    return (
+      <span
+        className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary"
+        aria-label="Réservé à l'offre Pro"
+      >
+        Pro
+      </span>
+    );
+  }
+
+  return (
+    <Lock
+      className="h-3 w-3 shrink-0 opacity-60"
+      aria-label="Réservé aux titulaires d'un compte"
+    />
+  );
+}
+
 export default function AppLayout({
   children,
 }: {
@@ -160,14 +190,28 @@ export default function AppLayout({
   const [location] = useLocation();
 
   const trNav = (label: string) => NAV_I18N[language]?.[label] ?? label;
-  // Le document d'acces du 2026-11-21 : les entrees de niveau C portent un
-  // cadenas tant que personne n'est connecte. Le lien reste cliquable — il
-  // mene a la connexion, c'est le comportement demande — mais la page ne se
-  // decouvre plus au clic.
+  // Le document d'acces du 2026-11-21, etendu a l'abonnement le 2026-11-23 :
+  // les entrees reservees portent un marqueur. Le lien reste cliquable — il
+  // mene a la connexion ou a l'offre, c'est le comportement demande — mais la
+  // page ne se decouvre plus au clic.
   const acces = useAccessState();
+  const estPro = useIsPro();
   const aUnCompte = acces === "granted";
-  const verrouille = (href: string) =>
-    acces === "locked" && accessOf(href) === "C";
+
+  /**
+   * Ce qu'une entree doit afficher : un cadenas s'il manque le **compte**,
+   * une pastille « Pro » s'il ne manque que l'**abonnement**, rien si la page
+   * s'ouvre. Pendant que la session se rouvre (`pending`), rien non plus —
+   * marquer a cet instant ferait clignoter un cadenas sur les ecrans de
+   * quelqu'un qui y a droit, a chaque chargement.
+   */
+  const marqueur = (href: string): "compte" | "pro" | null => {
+    const niveau = accessOf(href);
+    if (niveau !== "C" && niveau !== "D") return null;
+    if (acces === "locked") return "compte";
+    if (acces === "granted" && niveau === "D" && !estPro) return "pro";
+    return null;
+  };
   // Pose `data-page-access` et `data-session` sur le conteneur principal :
   // le tableau du document se verifie alors d'un balayage des seize routes,
   // sans deduire le niveau de ce qui s'affiche.
@@ -270,12 +314,7 @@ export default function AppLayout({
                         >
                           <child.icon className="h-4 w-4 flex-shrink-0" />
                           <span className="flex-1">{trNav(child.name)}</span>
-                          {verrouille(child.href) && (
-                            <Lock
-                              className="h-3 w-3 shrink-0 opacity-60"
-                              aria-label="Réservé aux titulaires d'un compte"
-                            />
-                          )}
+                          <Marque quoi={marqueur(child.href)} />
                         </span>
                       </Link>
                     );
@@ -318,12 +357,7 @@ export default function AppLayout({
                     <span className={collapsed ? "hidden" : "flex-1"}>
                       {trNav(item.name)}
                     </span>
-                    {!collapsed && verrouille(item.href) && (
-                      <Lock
-                        className="h-3 w-3 shrink-0 opacity-60"
-                        aria-label="Réservé aux titulaires d'un compte"
-                      />
-                    )}
+                    {!collapsed && <Marque quoi={marqueur(item.href)} />}
                   </span>
                 </Link>
               );

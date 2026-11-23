@@ -15,6 +15,9 @@ import {
   type AlertCategory,
   type Severity,
 } from "@/data/alerts";
+import { useIsPro } from "@/auth/AuthContext";
+import { PlafondPro } from "@/auth/Gate";
+import { quotaOf } from "@/auth/access";
 
 /* =========================================================================
  * Alerts — Centre de signaux & alertes économiques.
@@ -51,6 +54,27 @@ export function AlertsPage() {
         .filter((a) => (onlyUnread ? !a.read : true)),
     [alerts, sevFilter, catFilter, onlyUnread]
   );
+
+  /* ----------------------------------------------------------------------
+   * Le plafond de l'offre gratuite : trois alertes avec un compte, toutes
+   * avec l'offre Pro (decision du 2026-11-23).
+   *
+   * Il s'applique **apres** les filtres, pas avant : plafonner d'abord
+   * donnerait trois alertes puis un filtre qui en retire, et l'ecran
+   * afficherait une liste vide alors que des alertes correspondent. Ici, le
+   * filtre choisit, et le plafond coupe ce qui depasse.
+   *
+   * Les compteurs du haut restent sur le total, volontairement : ils disent
+   * ce qui **existe**, ce qui est a la fois vrai et l'argument de l'offre.
+   * --------------------------------------------------------------------- */
+  const pro = useIsPro();
+  const plafond = pro ? undefined : quotaOf("/alerts");
+
+  const visibles = useMemo(
+    () => (plafond === undefined ? filtered : filtered.slice(0, plafond)),
+    [filtered, plafond]
+  );
+  const retenues = filtered.length - visibles.length;
 
   const counts = useMemo(
     () => ({
@@ -147,12 +171,12 @@ export function AlertsPage() {
       <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
         Flux d&apos;alertes
         <span className="ml-2 font-normal normal-case">
-          ({filtered.length} sur {alerts.length})
+          ({visibles.length} sur {alerts.length})
         </span>
       </h2>
 
       <div className="space-y-2.5">
-        {filtered.map((a) => {
+        {visibles.map((a) => {
           const m = SEVERITY_META[a.severity];
           const CatIcon = CATEGORY_ICON[a.category];
           return (
@@ -192,6 +216,7 @@ export function AlertsPage() {
             </CardContent>
           </Card>
         )}
+        <PlafondPro retenues={retenues} quoi="alerte" />
       </div>
 
       <p className="text-xs text-muted-foreground">

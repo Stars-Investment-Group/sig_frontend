@@ -1,16 +1,23 @@
 import { Link, Redirect, useLocation } from "wouter";
-import { Lock, LogIn } from "lucide-react";
-import { useAccessState, useAuth, useHasAccount } from "@/auth/AuthContext";
-import { pageOf } from "@/auth/access";
+import { Lock, LogIn, Sparkles } from "lucide-react";
+import {
+  useAccessFor,
+  useAccessState,
+  useAuth,
+} from "@/auth/AuthContext";
+import { accessOf, pageOf } from "@/auth/access";
 
 /* =========================================================================
- * Les deux gardes du document d'acces.
+ * Les gardes du document d'acces.
  *
- *   <PagePrivee>    niveau C — rien sans compte. L'utilisateur anonyme part
- *                   vers `/login?next=…` et **revient ici** une fois connecte.
+ *   <PagePrivee>    niveaux C et D — rien sans compte. L'anonyme part vers
+ *                   `/login?next=…` et **revient ici** une fois connecte ;
+ *                   le compte gratuit sur une page D voit l'offre, sur place.
  *   <DetailPrive>   niveau B — la page s'affiche, ce bloc-ci est remplace par
  *                   une invitation. Rien n'est masque par CSS : le contenu
  *                   n'est pas rendu du tout, donc pas lisible dans le DOM.
+ *   <PlafondPro>    le pied de liste d'une page plafonnee (les Alertes) :
+ *                   dit combien de lignes sont retenues, sans les rendre.
  *
  * `data-access` est a ces gardes ce que `data-source` est aux hooks d'API :
  * invisible a l'ecran, mais un test peut affirmer qu'un bloc est verrouille
@@ -28,27 +35,38 @@ export function loginHref(next: string): string {
   return `/login?next=${encodeURIComponent(next)}`;
 }
 
-/* ------------------------------------------------------- niveau C */
+/* --------------------------------------------------- niveaux C et D */
 
 /**
- * Enveloppe une page privee.
+ * Enveloppe une page reservee, de niveau C ou D.
  *
- * Tant que la session se rouvre (`loading`), on affiche un squelette plutot
- * que de rediriger : rediriger un utilisateur deja connecte parce que son
- * jeton n'est pas encore revenu le deconnecterait a chaque rechargement.
+ * Le niveau n'est **pas** un parametre : il est lu dans `access.ts` a partir
+ * du chemin courant, pour que le routeur n'ait pas a le repeter. Passer une
+ * page de C a D reste donc la modification d'une ligne, dans la table.
+ *
+ * Trois sorties, et la troisieme est celle qui manquait :
+ *
+ *   - session en cours de reouverture : un squelette. Rediriger un
+ *     utilisateur deja connecte parce que son jeton n'est pas encore revenu
+ *     le deconnecterait a chaque rechargement.
+ *   - pas de compte : `/login?next=…`, et il revient ici.
+ *   - compte gratuit sur une page D : l'offre, **affichee sur place**. Le
+ *     renvoyer vers `/login` le ferait tourner en rond, puisqu'il y arrive
+ *     deja connecte (voir `useAccessFor`).
  */
 export function PagePrivee({ children }: { children: React.ReactNode }) {
-  const { status } = useAuth();
-  const autorise = useHasAccount();
+  const [location] = useLocation();
+  const niveau = accessOf(location);
+  const etat = useAccessFor(niveau);
   const next = useNextTarget();
 
-  if (status === "loading") {
+  if (etat === "pending") {
     return (
       <div
         className="space-y-4"
         aria-busy="true"
         aria-label="Ouverture de la session"
-        data-access="loading"
+        data-access="pending"
       >
         <div className="h-7 w-64 animate-pulse rounded bg-muted" />
         <div className="h-4 w-96 max-w-full animate-pulse rounded bg-muted" />
@@ -57,9 +75,105 @@ export function PagePrivee({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!autorise) return <Redirect to={loginHref(next)} replace />;
+  if (etat === "locked") return <Redirect to={loginHref(next)} replace />;
+
+  if (etat === "upgrade") {
+    return <EcranPro quoi={pageOf(location)?.label ?? "Cette page"} />;
+  }
 
   return <>{children}</>;
+}
+
+/* ------------------------------------------------------- niveau D */
+
+/**
+ * L'ecran d'une page reservee a l'offre, pour un compte connecte.
+ *
+ * Il ne redirige pas et ne propose pas de se connecter : la personne l'est
+ * deja. Lui reproposer la connexion serait le message le plus desorientant
+ * possible — elle conclurait que sa session a saute.
+ */
+export function EcranPro({ quoi }: { quoi: string }) {
+  const { user } = useAuth();
+
+  return (
+    <div
+      data-access="upgrade"
+      className="mx-auto max-w-2xl rounded-xl border border-dashed border-border bg-card p-10 text-center"
+    >
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
+        <Sparkles className="h-6 w-6 text-primary" />
+      </div>
+      <h2 className="mt-5 text-lg font-semibold text-foreground">
+        {quoi} fait partie de l’offre Pro
+      </h2>
+      <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+        Votre compte est bien actif
+        {user?.email ? ` (${user.email})` : ""}, mais cette page demande un
+        abonnement. Les pages publiques et votre espace personnel restent
+        accessibles normalement.
+      </p>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+        <a
+          href="mailto:contact@stars-investment.group?subject=Acc%C3%A8s%20Pro%20au%20SIG%20Tracker"
+          className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+        >
+          <Sparkles className="h-4 w-4" />
+          Demander l’accès Pro
+        </a>
+        <Link
+          href="/"
+          className="inline-flex items-center rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"
+        >
+          Retour à l’accueil
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Le pied d'une liste plafonnee : les Alertes, trois avec un compte.
+ *
+ * Il recoit le nombre de lignes **retenues**, pas les lignes : rien de ce qui
+ * est au-dela du plafond ne doit atteindre le DOM, sinon le plafond ne serait
+ * qu'un effet visuel que la console contourne.
+ */
+export function PlafondPro({
+  retenues,
+  quoi,
+}: {
+  retenues: number;
+  quoi: string;
+}) {
+  if (retenues <= 0) return null;
+
+  return (
+    <div
+      data-access="upgrade"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-card px-5 py-4"
+    >
+      <div className="flex items-start gap-3 text-left">
+        <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+        <div>
+          <p className="text-sm font-semibold text-foreground">
+            {retenues} {quoi}
+            {retenues > 1 ? "s" : ""} de plus avec l’offre Pro
+          </p>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Un compte gratuit en affiche trois. L’offre Pro les ouvre toutes,
+            sans limite de nombre.
+          </p>
+        </div>
+      </div>
+      <a
+        href="mailto:contact@stars-investment.group?subject=Acc%C3%A8s%20Pro%20au%20SIG%20Tracker"
+        className="inline-flex shrink-0 items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+      >
+        Demander l’accès Pro
+      </a>
+    </div>
+  );
 }
 
 /* ------------------------------------------------------- niveau B */
@@ -145,9 +259,13 @@ export function DetailPrive({ quoi, detail, children }: DetailPriveProps) {
  */
 export function usePageAccessAttr(): Record<string, string> {
   const [location] = useLocation();
-  const { status } = useAuth();
+  const { status, plan } = useAuth();
   return {
-    "data-page-access": pageOf(location)?.level ?? "C",
+    "data-page-access": accessOf(location),
     "data-session": status,
+    // L'offre, pour que le niveau D soit verifiable au meme balayage : sans
+    // elle, un ecran « granted » ne dirait pas s'il s'ouvre parce que le
+    // compte est abonne ou parce que la page n'exige rien.
+    "data-plan": plan,
   };
 }
