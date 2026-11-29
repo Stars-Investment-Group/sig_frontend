@@ -299,6 +299,17 @@ BoJ discount 1.25 %, BEAC auction 4.50 %.
 Verified in the browser 2026-11-29: `api` against the stub, `mock` on the
 offline production bundle with zero requests, the same figures either way.
 
+**Injected and checked against the file, 2026-11-29.** 1 152 rows under
+`dataset = "EDEN-TAUX"`, every value, label and country code identical to the
+reader's output, none missing and none extra. That check is not redundant:
+`createMany({ skipDuplicates: true })` ignores a row whose key already exists
+**whatever its value**, so a matching count of 1 152 keys proves nothing about
+what those rows hold. Undo is one statement:
+`DELETE FROM economic_indicators WHERE dataset = 'EDEN-TAUX'`.
+
+The table now holds **13 824 measured observations**: 4 991 DBnomics, 5 159
+EDEN annual and monthly, 1 152 EDEN rates, 2 522 UMOA-Titres bulletins.
+
 The 31 quarterly UMOA-Titres bulletins (T1 2019 → T3 2026, no gap) are in
 `SIG/Docs/Bulletins`, and `scripts/lire-bulletins.py` reads them with
 PyMuPDF: **309 Eurobond quotations** (56 distinct ISIN, every one with a
