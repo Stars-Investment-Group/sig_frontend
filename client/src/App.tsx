@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { I18nProvider } from "@/lib/i18n";
 import { AuthProvider } from "@/auth/AuthContext";
+import { ModalAuthProvider } from "@/auth/ModalAuth";
 import { PagePrivee } from "@/auth/Gate";
 import AppLayout from "@/components/layout/AppLayout";
 
@@ -225,7 +226,12 @@ function App() {
           <TooltipProvider>
             <Toaster />
             <WouterRouter base={ROUTER_BASE}>
-              <Router />
+              {/* A l'interieur du routeur : la fenetre de connexion lit la
+                  localisation pour se fermer a la navigation, et pour
+                  savoir quelle page elle couvre. */}
+              <ModalAuthProvider>
+                <Router />
+              </ModalAuthProvider>
             </WouterRouter>
           </TooltipProvider>
         </I18nProvider>

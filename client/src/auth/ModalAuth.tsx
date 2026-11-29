@@ -1,0 +1,282 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
+import { useLocation } from "wouter";
+import { Lock, UserPlus, X } from "lucide-react";
+import { FormulaireAuth } from "@/auth/FormulaireAuth";
+import { useAuth } from "@/auth/AuthContext";
+
+/* =========================================================================
+ * La fenetre de connexion, par-dessus la page.
+ *
+ * Pourquoi une modale plutot qu'une page, et ce que ca change vraiment
+ * ---------------------------------------------------------------------
+ * Jusqu'ici, cliquer un detail reserve sur une page de niveau B envoyait
+ * vers `/login`, puis ramenait : la page etait demontee, rechargee, et
+ * l'on perdait l'endroit exact que l'on regardait — l'onglet ouvert, la
+ * ligne du tableau, le theme deplie. En modale, la page reste **montee
+ * derriere**. A la fermeture, le detail est simplement la, deverrouille,
+ * au meme endroit. C'est la raison d'etre de ce composant ; le verre
+ * depoli n'en est que la consequence visible.
+ *
+ * La page `/login` n'est pas supprimee pour autant : une redirection de
+ * niveau C ou D arrive sans page derriere, et un lien partage doit
+ * continuer a ouvrir quelque chose. Les deux presentations partagent
+ * `FormulaireAuth` et ne peuvent donc pas diverger.
+ *
+ * Ce qui fait qu'une modale est utilisable, et qu'on oublie souvent
+ * -----------------------------------------------------------------
+ *   - **Echap** la ferme, et le clic sur le fond aussi.
+ *   - Le **focus** entre dedans a l'ouverture et **revient** d'ou il
+ *     venait a la fermeture. Sans ce retour, un utilisateur au clavier se
+ *     retrouve projete en haut du document.
+ *   - Le focus **ne sort pas** de la fenetre tant qu'elle est ouverte :
+ *     tabuler derriere une modale, c'est remplir un formulaire qu'on ne
+ *     voit pas.
+ *   - Le defilement de la page est **gele**, sinon le fond glisse sous la
+ *     fenetre des qu'on utilise la molette.
+ *   - L'animation est **supprimee** si le systeme demande moins de
+ *     mouvement (`prefers-reduced-motion`).
+ *
+ * Le verre depoli
+ * ---------------
+ * `backdrop-blur` flout ce qu'il y a **derriere** l'element. Il ne rend
+ * donc rien sur un fond uni : il lui faut du contenu derriere, ce que
+ * cette modale a par construction. Les deux couches sont volontairement
+ * translucides avec un voile (`bg-background/70`), parce qu'un flou seul
+ * ne suffit pas a garantir le contraste du texte par-dessus un graphique
+ * clair. Les teintes passent par les jetons semantiques, donc le clair et
+ * le sombre suivent sans regle supplementaire.
+ * ========================================================================= */
+
+interface ModalAuthValue {
+  /** Ouvre la fenetre. `next` nomme la page visee, pour l'expliquer. */
+  ouvrir(options?: { next?: string; inscription?: boolean }): void;
+  fermer(): void;
+  ouverte: boolean;
+}
+
+const ModalAuthContext = createContext<ModalAuthValue | null>(null);
+
+/** Les elements qui peuvent recevoir le focus, pour l'y enfermer. */
+const FOCUSABLES =
+  'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+export function ModalAuthProvider({ children }: { children: React.ReactNode }) {
+  const { status } = useAuth();
+  const [location] = useLocation();
+  const [etat, setEtat] = useState<{
+    next: string;
+    inscription: boolean;
+    declencheur: HTMLElement | null;
+  } | null>(null);
+
+  const ouvrir = useCallback<ModalAuthValue["ouvrir"]>((options) => {
+    setEtat({
+      next: options?.next ?? window.location.pathname + window.location.search,
+      inscription: options?.inscription ?? false,
+      // L'element a rendre le focus se note **ici**, a l'ouverture, et non
+      // dans la fenetre. React applique l'`autoFocus` du champ e-mail
+      // pendant la phase de commit, donc avant le premier `useEffect` de la
+      // fenetre : un souvenir pris la-bas memoriserait le champ de la
+      // fenetre elle-meme, qui disparait a la fermeture, et le focus
+      // retomberait sur `body`. Mesure au navigateur le 2026-11-29.
+      declencheur: document.activeElement as HTMLElement | null,
+    });
+  }, []);
+
+  const fermer = useCallback(() => setEtat(null), []);
+
+  // Une session qui s'ouvre ferme la fenetre, d'ou qu'elle vienne — y
+  // compris d'un autre onglet. Laisser un formulaire de connexion ouvert
+  // devant quelqu'un de connecte serait au mieux troublant.
+  useEffect(() => {
+    if (status === "authenticated") setEtat(null);
+  }, [status]);
+
+  // Une navigation ferme aussi : la fenetre appartient a la page qui l'a
+  // ouverte, et son `next` ne veut plus rien dire ailleurs.
+  useEffect(() => {
+    setEtat(null);
+  }, [location]);
+
+  const valeur = useMemo<ModalAuthValue>(
+    () => ({ ouvrir, fermer, ouverte: etat !== null }),
+    [ouvrir, fermer, etat]
+  );
+
+  return (
+    <ModalAuthContext.Provider value={valeur}>
+      {children}
+      {etat && (
+        <Fenetre
+          next={etat.next}
+          inscription={etat.inscription}
+          declencheur={etat.declencheur}
+          onFermer={fermer}
+        />
+      )}
+    </ModalAuthContext.Provider>
+  );
+}
+
+export function useModalAuth(): ModalAuthValue {
+  const v = useContext(ModalAuthContext);
+  if (!v) throw new Error("useModalAuth doit etre appele dans <ModalAuthProvider>");
+  return v;
+}
+
+/* --------------------------------------------------------- la fenetre */
+
+function Fenetre({
+  next,
+  inscription,
+  declencheur,
+  onFermer,
+}: {
+  next: string;
+  inscription: boolean;
+  /** L'element qui avait le focus a l'ouverture, note par le fournisseur. */
+  declencheur: HTMLElement | null;
+  onFermer: () => void;
+}) {
+  const panneau = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    // Geler le defilement sans faire sauter la page : on compense la
+    // largeur de la barre, sinon le contenu se decale de ~15 px a
+    // l'ouverture et redevient net a la fermeture.
+    const barre = window.innerWidth - document.documentElement.clientWidth;
+    const overflow = document.body.style.overflow;
+    const padding = document.body.style.paddingRight;
+    document.body.style.overflow = "hidden";
+    if (barre > 0) document.body.style.paddingRight = `${barre}px`;
+
+    function auClavier(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onFermer();
+        return;
+      }
+      if (e.key !== "Tab" || !panneau.current) return;
+
+      // Enfermer le focus : sans cela on tabule dans la page du dessous,
+      // qu'on ne voit pas et qui est pourtant encore active.
+      const cibles = Array.from(
+        panneau.current.querySelectorAll<HTMLElement>(FOCUSABLES)
+      ).filter((el) => el.offsetParent !== null);
+      if (cibles.length === 0) return;
+
+      const premier = cibles[0];
+      const dernier = cibles[cibles.length - 1];
+      if (e.shiftKey && document.activeElement === premier) {
+        e.preventDefault();
+        dernier.focus();
+      } else if (!e.shiftKey && document.activeElement === dernier) {
+        e.preventDefault();
+        premier.focus();
+      }
+    }
+
+    document.addEventListener("keydown", auClavier, true);
+    return () => {
+      document.removeEventListener("keydown", auClavier, true);
+      document.body.style.overflow = overflow;
+      document.body.style.paddingRight = padding;
+
+      // Rendre le focus la ou il etait : sans ce retour, un utilisateur au
+      // clavier reprend en haut du document, loin de ce qu'il faisait.
+      //
+      // Le report d'une frame n'est pas une precaution decorative — sans
+      // lui, ca ne marche pas. Le nettoyage s'execute pendant que React
+      // demonte le portail ; le navigateur, lui, deplace le focus vers
+      // `body` **apres** le retrait de l'element qui le portait, donc
+      // juste apres notre appel, qui est ainsi annule. Mesure au
+      // navigateur le 2026-11-29 : focus rendu a `body` au lieu du bouton
+      // d'origine. Rendre le focus a la frame suivante remet l'ordre.
+      const cible = declencheur;
+      if (cible && typeof cible.focus === "function") {
+        requestAnimationFrame(() => {
+          // L'element a pu disparaitre entre-temps — c'est le cas normal
+          // apres une connexion reussie, ou la carte verrouillee cede la
+          // place au contenu. `isConnected` evite d'appeler focus sur un
+          // noeud detache, qui echouerait en silence.
+          if (cible.isConnected) cible.focus();
+        });
+      }
+    };
+  }, [onFermer, declencheur]);
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6"
+      data-modal="auth"
+    >
+      {/* Le verre : un flou sur ce qu'il y a derriere, plus un voile. Le
+          flou seul ne garantit pas le contraste au-dessus d'un graphique
+          clair — c'est le voile qui le fait. */}
+      <div
+        className="absolute inset-0 bg-background/70 backdrop-blur-md motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
+        onClick={onFermer}
+        aria-hidden="true"
+      />
+
+      <div
+        ref={panneau}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre-auth"
+        className="relative w-full max-w-md overflow-y-auto rounded-2xl border border-border/60 bg-card/85 p-6 shadow-2xl backdrop-blur-xl sm:p-8 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-200"
+        style={{ maxHeight: "calc(100dvh - 2rem)" }}
+      >
+        <button
+          type="button"
+          onClick={onFermer}
+          aria-label="Fermer"
+          className="absolute right-3 top-3 rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+        >
+          <X className="h-4 w-4" />
+        </button>
+
+        <div className="flex items-center gap-3 pr-8">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
+            {inscription ? (
+              <UserPlus className="h-5 w-5 text-primary" />
+            ) : (
+              <Lock className="h-5 w-5 text-primary" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <h2
+              id="titre-auth"
+              className="text-lg font-bold text-foreground"
+            >
+              {inscription ? "Créer un compte" : "Connexion"}
+            </h2>
+            <p className="truncate text-xs text-muted-foreground">
+              SIG Global Macro Tracker
+            </p>
+          </div>
+        </div>
+
+        {/* En modale, reussir ne navigue pas : la page est deja derriere,
+            et le contenu reserve s'y affiche des la fermeture. */}
+        <FormulaireAuth
+          next={next}
+          inscriptionParDefaut={inscription}
+          onReussite={onFermer}
+          focusAuto
+          enModale
+        />
+      </div>
+    </div>,
+    document.body
+  );
+}

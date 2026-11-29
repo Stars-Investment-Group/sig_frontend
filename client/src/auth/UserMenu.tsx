@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { ChevronDown, LogIn, LogOut, Settings, UserRound } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
-import { loginHref } from "@/auth/Gate";
+import { useModalAuth } from "@/auth/ModalAuth";
 import { displayNameOf, initialsOf } from "@/api/auth";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 
 export function UserMenu() {
   const { status, user, logout } = useAuth();
+  const { ouvrir: ouvrirConnexion } = useModalAuth();
   const [location] = useLocation();
   const [ouvert, setOuvert] = useState(false);
   const boite = useRef<HTMLDivElement>(null);
@@ -74,14 +75,17 @@ export function UserMenu() {
   if (!user) {
     return (
       <div className="flex items-center border-l border-border pl-3 md:pl-4">
-        <Link
-          href={loginHref(location)}
+        {/* Une fenetre, pas une navigation : la page reste derriere, et
+            l'utilisateur la retrouve telle quelle une fois connecte. */}
+        <button
+          type="button"
+          onClick={() => ouvrirConnexion({ next: location })}
           data-session="anonymous"
-          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
         >
           <LogIn className="h-3.5 w-3.5" />
           Se connecter
-        </Link>
+        </button>
       </div>
     );
   }

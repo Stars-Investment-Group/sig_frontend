@@ -6,6 +6,7 @@ import {
   useAuth,
 } from "@/auth/AuthContext";
 import { accessOf, pageOf } from "@/auth/access";
+import { useModalAuth } from "@/auth/ModalAuth";
 
 /* =========================================================================
  * Les gardes du document d'acces.
@@ -196,6 +197,7 @@ interface DetailPriveProps {
 export function DetailPrive({ quoi, detail, children }: DetailPriveProps) {
   const etat = useAccessState();
   const next = useNextTarget();
+  const { ouvrir } = useModalAuth();
 
   // Session en cours de reouverture : ni l'un ni l'autre. Un squelette, le
   // temps de savoir — annoncer « demande un compte » a quelqu'un qui en a un
@@ -229,20 +231,26 @@ export function DetailPrive({ quoi, detail, children }: DetailPriveProps) {
         {detail ??
           "Le reste de la page reste librement consultable. Connectez-vous pour ouvrir ce détail — vous serez ramené ici."}
       </p>
+      {/* Une fenetre plutot qu'une redirection. C'est le gain principal du
+          niveau B : la page reste montee derriere, et a la fermeture ce
+          detail-ci s'affiche, au meme endroit, sans rechargement ni perte
+          de l'onglet ou de la ligne que l'on regardait. */}
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-        <Link
-          href={loginHref(next)}
-          className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+        <button
+          type="button"
+          onClick={() => ouvrir({ next })}
+          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
         >
           <LogIn className="h-4 w-4" />
           Se connecter
-        </Link>
-        <Link
-          href={`${loginHref(next)}&mode=inscription`}
-          className="inline-flex items-center rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"
+        </button>
+        <button
+          type="button"
+          onClick={() => ouvrir({ next, inscription: true })}
+          className="inline-flex items-center rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted"
         >
           Créer un compte
-        </Link>
+        </button>
       </div>
     </div>
   );
