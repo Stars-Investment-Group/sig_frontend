@@ -6,6 +6,7 @@ import {
   type EventCategory,
   type EventImportance,
 } from "@/data/calendar";
+import { nomPays } from "@/lib/libelles";
 
 /* =========================================================================
  * Module 9 — le calendrier, servi par l'API.
@@ -87,7 +88,12 @@ function toEvent(wire: WireEvent, parCle: Map<string, CalendarEvent>): CalendarE
     date,
     time: toHeure(wire.eventTime),
     title: wire.title,
-    country: fixture?.country ?? wire.countryName ?? wire.region ?? "—",
+    country:
+      fixture?.country ??
+      (wire.countryCode ? nomPays(wire.countryCode, wire.countryName ?? undefined) : undefined) ??
+      wire.countryName ??
+      wire.region ??
+      "—",
     flag: fixture?.flag ?? wire.countryCode ?? "",
     category: toCategory(wire.eventType),
     importance: toImportance(wire.impact, wire.importance),

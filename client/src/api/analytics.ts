@@ -6,6 +6,7 @@ import type {
   WireHouseView,
   WireRegionSnapshot,
 } from "./types";
+import { nomPays } from "@/lib/libelles";
 
 /**
  * Modules 5 a 9 : notation, screener, KPI globaux, regions, calendrier.
@@ -184,7 +185,7 @@ export async function fetchScreener(
     rows: (wire.data ?? []).map((row, index) => ({
       rank: Number(row.rank ?? index + 1),
       countryCode: String(row.countryCode ?? ""),
-      countryName: String(row.countryName ?? ""),
+      countryName: nomPays(String(row.countryCode ?? ""), String(row.countryName ?? "")),
       region: (row.region as string) ?? null,
       incomeLevel: (row.incomeLevel as string) ?? null,
       growth: toNumber(row.growth),
@@ -267,8 +268,9 @@ export async function fetchMovers(): Promise<Mover[]> {
   );
   return (wire.movers ?? []).map((m) => ({
     countryCode: String(m.countryCode ?? (m.country as { code?: string })?.code ?? ""),
-    countryName: String(
-      m.countryName ?? (m.country as { name?: string })?.name ?? ""
+    countryName: nomPays(
+      String(m.countryCode ?? (m.country as { code?: string })?.code ?? ""),
+      String(m.countryName ?? (m.country as { name?: string })?.name ?? "")
     ),
     region: ((m.country as { region?: string })?.region ?? m.region ?? null) as
       | string

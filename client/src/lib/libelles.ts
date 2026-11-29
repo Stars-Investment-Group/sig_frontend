@@ -89,3 +89,62 @@ export function libelleBloc(v: IndicatorBlock | string): string {
 export function libelleFamille(v: IndicatorFamily | string): string {
   return FAMILLES[v as IndicatorFamily] ?? v;
 }
+
+/* =========================================================================
+ * Les noms de pays, en francais.
+ *
+ * Pourquoi une fonction et pas une simple correction des fixtures
+ * ---------------------------------------------------------------
+ * Parce que le nom arrive aussi **du backend** : `types.ts` declare
+ * `country: { code, name }` et les adaptateurs lisent `countryName`.
+ * Corriger la fixture seule aurait donne un produit francais hors ligne
+ * et anglais des que `VITE_USE_API` est pose — le genre de regression qui
+ * ne se voit qu'en demonstration, devant quelqu'un.
+ *
+ * La cle est le code ISO alpha-3, qui ne change jamais. Le nom, lui,
+ * n'est qu'un libelle, et c'est deja la regle du depot : `worldGeo.ts`
+ * rappelle de ne jamais apparier sur un nom de pays.
+ *
+ * Le repli garde le nom recu plutot que de rendre le code : un pays
+ * ajoute au catalogue par l'equipe backend s'affichera sous son nom
+ * anglais — visible, donc corrigeable — au lieu d'un « ZWE » que
+ * personne ne reconnait.
+ * ========================================================================= */
+
+const NOMS_PAYS: Record<string, string> = {
+  USA: "États-Unis",
+  GBR: "Royaume-Uni",
+  EMU: "Zone euro",
+  JPN: "Japon",
+  CAN: "Canada",
+  FRA: "France",
+  DEU: "Allemagne",
+  ITA: "Italie",
+  ESP: "Espagne",
+  BRA: "Brésil",
+  IND: "Inde",
+  CHN: "Chine",
+  ZAF: "Afrique du Sud",
+  CIV: "Côte d'Ivoire",
+  SEN: "Sénégal",
+  NGA: "Nigeria",
+  GHA: "Ghana",
+  MAR: "Maroc",
+  BEN: "Bénin",
+  BFA: "Burkina Faso",
+  MLI: "Mali",
+  NER: "Niger",
+  TGO: "Togo",
+  GNB: "Guinée-Bissau",
+};
+
+/**
+ * Le nom francais d'un pays, a partir de son code ISO alpha-3.
+ *
+ * `repli` est le nom tel que la source l'a donne — fixture ou API. Il sert
+ * quand le code est inconnu du tableau ci-dessus.
+ */
+export function nomPays(code: string | null | undefined, repli?: string): string {
+  if (!code) return repli ?? "—";
+  return NOMS_PAYS[code.toUpperCase()] ?? repli ?? code;
+}

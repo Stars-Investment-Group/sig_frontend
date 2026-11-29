@@ -14,6 +14,7 @@ import type {
   WireMacroData,
   WireMacroRegime,
 } from "./types";
+import { nomPays } from "@/lib/libelles";
 
 /**
  * Adaptateurs du backend vers le contrat du front.
@@ -45,7 +46,9 @@ export function toCountry(
 ): Country {
   return {
     code: wire.code,
-    name: wire.name,
+    // Le nom arrive du backend en anglais. On l'affiche en francais sans
+    // perdre l'original : il sert de repli pour un pays hors catalogue.
+    name: nomPays(wire.code, wire.name),
     // `region` est nullable cote base mais le contrat front la veut presente :
     // une region vide casserait les groupements et les filtres.
     region: wire.region ?? "Non classé",
