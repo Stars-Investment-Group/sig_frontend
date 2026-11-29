@@ -165,13 +165,35 @@ async function request<T>(
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
+  let response: Response;
   try {
-    const response = await fetch(url, {
+    response = await fetch(url, {
       method: options.method ?? "GET",
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: controller.signal,
     });
+  } catch (cause) {
+    clearTimeout(timer);
+    // Un serveur absent ne rend pas une reponse : `fetch` **rejette**, avec
+    // un `TypeError` nu. Sans cette conversion, l'echec ne ressemblait a
+    // rien de connu et le formulaire de connexion affichait son message de
+    // dernier recours, « La connexion a echoue » — indiscernable d'un
+    // mauvais mot de passe. On ne peut pas corriger ce qu'on ne distingue
+    // pas : `status: 0` nomme desormais le cas « injoignable », et
+    // l'ecran peut dire que c'est le serveur qui manque, pas l'identifiant.
+    //
+    // L'abandon volontaire (delai depasse, navigation) garde son nom
+    // d'origine : il n'a pas la meme cause et n'appelle pas le meme
+    // message.
+    if (cause instanceof Error && cause.name === "AbortError") throw cause;
+    throw new ApiError(url, 0, {
+      statusCode: 0,
+      message: `Serveur injoignable (${API_BASE_URL}).`,
+    });
+  }
+
+  try {
 
     if (!response.ok) {
       // Jeton expire : on le renouvelle et on rejoue, une fois.

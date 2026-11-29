@@ -1,5 +1,6 @@
-import { Link, Redirect, useLocation } from "wouter";
-import { Lock, LogIn, Sparkles } from "lucide-react";
+import { Link, useLocation } from "wouter";
+import { useEffect, useRef } from "react";
+import { ArrowLeft, Lock, LogIn, Sparkles } from "lucide-react";
 import {
   useAccessFor,
   useAccessState,
@@ -76,13 +77,98 @@ export function PagePrivee({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (etat === "locked") return <Redirect to={loginHref(next)} replace />;
+  if (etat === "locked") {
+    return <EcranReserve quoi={pageOf(location)?.label ?? "Cette page"} next={next} />;
+  }
 
   if (etat === "upgrade") {
     return <EcranPro quoi={pageOf(location)?.label ?? "Cette page"} />;
   }
 
   return <>{children}</>;
+}
+
+/**
+ * Ce qu'on voit sur une page reservee quand on n'a pas de compte.
+ *
+ * Jusqu'au 2026-11-29 cette situation renvoyait vers `/login`, et c'etait
+ * une mauvaise reponse pour trois raisons, dont une tres visible : si la
+ * fenetre de connexion s'ouvrait par-dessus, on se retrouvait avec **deux
+ * formulaires de connexion empiles**, celui de la page derriere et celui
+ * de la fenetre devant. Signale a l'ecran, et impossible a defendre.
+ *
+ * Les deux autres raisons comptent autant. L'URL devenait `/login`, donc
+ * recharger ou partager perdait la page qu'on cherchait a atteindre. Et
+ * fermer la fenetre laissait devant un formulaire qu'on venait justement
+ * de refuser, sans aucune issue.
+ *
+ * Desormais l'adresse ne bouge pas : `/alerts` reste `/alerts`. La page
+ * affiche cette carte, la fenetre s'ouvre par-dessus, et la refuser rend
+ * un ecran qui explique et propose une sortie — se connecter, ou revenir
+ * d'ou l'on vient.
+ *
+ * Le contenu reserve, lui, n'est toujours **pas rendu du tout**. C'est le
+ * point qui porte tout le reste : les routes protegees repondent 401,
+ * `useApiData` retombe sur son repli, et une page laissee rendre
+ * s'afficherait entierement remplie de chiffres fabriques.
+ */
+function EcranReserve({ quoi, next }: { quoi: string; next: string }) {
+  const { ouvrir } = useModalAuth();
+  const [, naviguer] = useLocation();
+  const demandee = useRef(false);
+
+  // La fenetre s'ouvre d'elle-meme a l'arrivee, une seule fois : on vient
+  // de cliquer pour aller quelque part, pas pour lire un panneau. Mais si
+  // on la ferme, elle ne doit pas se rouvrir en boucle — d'ou le verrou.
+  useEffect(() => {
+    if (demandee.current) return;
+    demandee.current = true;
+    ouvrir({ next });
+  }, [ouvrir, next]);
+
+  function revenir() {
+    // `history.back()` rend la page d'ou l'on vient, ce qui est le plus
+    // naturel. Arrive par un lien direct ou un favori, il n'y a pas de
+    // « avant » : l'accueil est alors la seule sortie qui existe.
+    if (window.history.length > 1) window.history.back();
+    else naviguer("/");
+  }
+
+  return (
+    <div
+      data-access="locked"
+      className="mx-auto max-w-lg rounded-2xl border border-dashed border-border bg-card p-10 text-center"
+    >
+      <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-muted">
+        <Lock className="h-5 w-5 text-muted-foreground" />
+      </div>
+      <h2 className="mt-4 text-base font-semibold text-foreground">
+        {quoi} demande un compte
+      </h2>
+      <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted-foreground">
+        La création d’un compte est libre et prend quelques secondes. Les pages
+        publiques restent accessibles sans.
+      </p>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+        <button
+          type="button"
+          onClick={() => ouvrir({ next })}
+          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
+        >
+          <LogIn className="h-4 w-4" />
+          Se connecter
+        </button>
+        <button
+          type="button"
+          onClick={revenir}
+          className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Revenir
+        </button>
+      </div>
+    </div>
+  );
 }
 
 /* ------------------------------------------------------- niveau D */

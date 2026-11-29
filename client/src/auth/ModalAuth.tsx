@@ -91,8 +91,20 @@ export function ModalAuthProvider({ children }: { children: React.ReactNode }) {
   } | null>(null);
 
   const ouvrir = useCallback<ModalAuthValue["ouvrir"]>((options) => {
+    const cible =
+      options?.next ?? window.location.pathname + window.location.search;
+
+    // Sur `/login` il y a deja un formulaire a l'ecran. En poser un second
+    // par-dessus affichait la meme chose deux fois, l'une floutee derriere
+    // l'autre — signale a l'ecran le 2026-11-29. On met la page a jour
+    // plutot que d'empiler.
+    if (window.location.pathname.endsWith("/login")) {
+      naviguer(`/login?next=${encodeURIComponent(cible)}`);
+      return;
+    }
+
     setEtat({
-      next: options?.next ?? window.location.pathname + window.location.search,
+      next: cible,
       inscription: options?.inscription ?? false,
       naviguerApres: options?.naviguerApres ?? false,
       // L'element a rendre le focus se note **ici**, a l'ouverture, et non
@@ -103,7 +115,7 @@ export function ModalAuthProvider({ children }: { children: React.ReactNode }) {
       // retomberait sur `body`. Mesure au navigateur le 2026-11-29.
       declencheur: document.activeElement as HTMLElement | null,
     });
-  }, []);
+  }, [naviguer]);
 
   const fermer = useCallback(() => setEtat(null), []);
 
@@ -116,7 +128,16 @@ export function ModalAuthProvider({ children }: { children: React.ReactNode }) {
 
   // Une navigation ferme aussi : la fenetre appartient a la page qui l'a
   // ouverte, et son `next` ne veut plus rien dire ailleurs.
+  //
+  // Le garde sur la premiere execution n'est pas une precaution de style.
+  // React execute les effets des enfants avant ceux du parent : une page reservee
+  // qui ouvre la fenetre depuis son propre effet la verrait refermee
+  // aussitot par celui-ci, au tout premier rendu. Seul un changement reel
+  // d'adresse doit fermer.
+  const adressePrecedente = useRef(location);
   useEffect(() => {
+    if (adressePrecedente.current === location) return;
+    adressePrecedente.current = location;
     setEtat(null);
   }, [location]);
 

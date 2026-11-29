@@ -73,13 +73,14 @@ const overviewParent = {
 /** Traductions locales des libellés de navigation (indépendantes de GlobalOverview) */
 const NAV_I18N: Record<string, Record<string, string>> = {
   fr: {
-    Overview: "Overview",
-    "Global Overview": "Global Overview",
+    Overview: "Vue d’ensemble",
+    "Global Overview": "Vue globale",
     Regions: "Régions",
     Countries: "Pays",
     Regimes: "Régimes",
     Indicators: "Indicateurs",
     Markets: "Marchés",
+    Themes: "Thèmes",
     "Policy Tracker": "Tracker de Politique",
     Calendar: "Calendrier",
     Alerts: "Alertes",

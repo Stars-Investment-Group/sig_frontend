@@ -53,16 +53,16 @@ const relatedIndicators: RelatedIndicator[] = [
 const revisionHistory = [
   { date: "May 16, 2025", values: "2020–2024", maxChange: "+0.1", notes: "Incorpore les derniers comptes nationaux" },
   { date: "Oct 15, 2024", values: "2019–2023", maxChange: "+0.2", notes: "Révision annuelle" },
-  { date: "May 16, 2024", values: "2018–2022", maxChange: "0.0", notes: "Benchmark update" },
+  { date: "May 16, 2024", values: "2018–2022", maxChange: "0.0", notes: "Changement de base" },
 ];
 
 const releaseCalendar = [
-  { date: "May 16, 2025", event: "Annual Update", source: "World Bank - WDI" },
-  { date: "May 31, 2026", event: "Annual Update", source: "World Bank - WDI" },
-  { date: "May 15, 2027", event: "Annual Update", source: "World Bank - WDI" },
+  { date: "May 16, 2025", event: "Révision annuelle", source: "World Bank - WDI" },
+  { date: "May 31, 2026", event: "Révision annuelle", source: "World Bank - WDI" },
+  { date: "May 15, 2027", event: "Révision annuelle", source: "World Bank - WDI" },
 ];
 
-const qaBadges = ["Timeliness", "Accuracy", "Completeness", "Consistency"];
+const qaBadges = ["Timeliness", "Exactitude", "Complétude", "Cohérence"];
 const tags = ["#Growth", "#National Accounts", "#Real GDP", "#YoY", "#Macro"];
 
 const SECTION_PADDING = "card-surface p-5";
@@ -187,13 +187,13 @@ export function DataExplorerPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" className="gap-2">
-            <Star className="h-4 w-4" /> Save View
+            <Star className="h-4 w-4" /> Enregistrer la vue
           </Button>
           <Button variant="outline" size="sm" className="gap-2">
-            <Share2 className="h-4 w-4" /> Share
+            <Share2 className="h-4 w-4" /> Partager
           </Button>
           <Button size="sm" className="gap-2" onClick={handleDownload}>
-            <Download className="h-4 w-4" /> Download Data
+            <Download className="h-4 w-4" /> Télécharger
           </Button>
         </div>
       </div>
@@ -311,16 +311,16 @@ export function DataExplorerPage() {
       <section className={SECTION_PADDING}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5">
-            <H>Indicator Values &amp; Vintages</H>
+            <H>Valeurs et millésimes</H>
             <Info className="h-3.5 w-3.5 text-muted-foreground" />
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>Show revisions</span>
+              <span>Afficher les révisions</span>
               <Switch checked={showVintages} onCheckedChange={setShowVintages} />
             </div>
             <Button variant="outline" size="sm" className="gap-2" onClick={handleDownload}>
-              <Download className="h-4 w-4" /> Export Table
+              <Download className="h-4 w-4" /> Exporter le tableau
             </Button>
           </div>
         </div>
@@ -408,7 +408,7 @@ export function DataExplorerPage() {
       {/* ===== Source, calendrier, export ===== */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className={SECTION_PADDING}>
-          <H>Source &amp; Methodology</H>
+          <H>Source et méthodologie</H>
           <dl className="mt-3 space-y-2">
             {[
               ["Source", "IMF - World Economic Outlook"],
@@ -435,7 +435,7 @@ export function DataExplorerPage() {
 
         <div className={SECTION_PADDING}>
           <div className="flex items-center justify-between">
-            <H>Release Calendar</H>
+            <H>Calendrier de publication</H>
             <a href="/calendar" className="text-xs font-medium text-primary hover:underline">
               Calendrier complet →
             </a>
@@ -472,7 +472,7 @@ export function DataExplorerPage() {
         </div>
 
         <div className={SECTION_PADDING}>
-          <H>Download &amp; Export</H>
+          <H>Téléchargement et export</H>
           <p className="mt-2 text-xs text-muted-foreground">
             Télécharge l&apos;historique complet au format voulu.
           </p>
@@ -531,7 +531,7 @@ export function DataExplorerPage() {
       {/* ===== Indicateurs liés, révisions, qualité ===== */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className={SECTION_PADDING}>
-          <H>Related Indicators</H>
+          <H>Indicateurs liés</H>
           <table className="mt-3 w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -566,7 +566,7 @@ export function DataExplorerPage() {
         </div>
 
         <div className={SECTION_PADDING}>
-          <H>Revision History</H>
+          <H>Historique des révisions</H>
           <p className="mt-1 text-xs text-muted-foreground">
             Dernière période : {latest?.year ?? "n/d"} — comment la valeur a changé d&apos;un
             millésime à l&apos;autre.
@@ -618,7 +618,7 @@ export function DataExplorerPage() {
 
         <div className={SECTION_PADDING}>
           <div className="flex items-center justify-between">
-            <H>Data Quality</H>
+            <H>Qualité des données</H>
             <Badge className="bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400">
               High
             </Badge>
@@ -647,7 +647,7 @@ export function DataExplorerPage() {
       {/* ===== Notes et tags ===== */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className={`${SECTION_PADDING} lg:col-span-2`}>
-          <H>Indicator Notes</H>
+          <H>Notes sur l’indicateur</H>
           <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
             Des ruptures de série peuvent survenir lors d&apos;un changement de méthodologie ou
             d&apos;un rebasage. Les valeurs de prévision sont grisées sur le graphe et portent
@@ -659,7 +659,7 @@ export function DataExplorerPage() {
         </div>
 
         <div className={SECTION_PADDING}>
-          <H>Tags</H>
+          <H>Étiquettes</H>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {tags.map((tag) => (
               <span
@@ -679,9 +679,9 @@ export function DataExplorerPage() {
 function qualityDesc(name: string): string {
   switch (name) {
     case "Timeliness": return "Data released within expected timeframe.";
-    case "Accuracy": return "Source data is consistent and reliable.";
-    case "Completeness": return "No missing observations in selected range.";
-    case "Consistency": return "Methodology consistent over time.";
+    case "Exactitude": return "Source data is consistent and reliable.";
+    case "Complétude": return "No missing observations in selected range.";
+    case "Cohérence": return "Methodology consistent over time.";
     default: return "";
   }
 }
@@ -702,7 +702,7 @@ function FilterBar({
     <div className="card-surface p-5">
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
         <div>
-          <Label>Indicator</Label>
+          <Label>Indicateur</Label>
           <Select defaultValue="gdp">
             <SelectTrigger className="mt-1 h-9 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -714,7 +714,7 @@ function FilterBar({
         </div>
 
         <div>
-          <Label>Country / Region</Label>
+          <Label>Pays / Région</Label>
           <Select defaultValue="ci">
             <SelectTrigger className="mt-1 h-9 text-xs">
               <span className="inline-flex items-center gap-1.5">
@@ -724,7 +724,7 @@ function FilterBar({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="ci">Côte d'Ivoire</SelectItem>
-              <SelectItem value="sn">Senegal</SelectItem>
+              <SelectItem value="sn">Sénégal</SelectItem>
               <SelectItem value="gh">Ghana</SelectItem>
             </SelectContent>
           </Select>
@@ -743,7 +743,7 @@ function FilterBar({
         </div>
 
         <div>
-          <Label>Frequency</Label>
+          <Label>Périodicité</Label>
           <Select defaultValue={frequency}>
             <SelectTrigger className="mt-1 h-9 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -768,25 +768,25 @@ function FilterBar({
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span>Compare with</span>
+            <span>Comparer avec</span>
             <Select defaultValue="none">
               <SelectTrigger className="h-8 w-[120px] text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">None</SelectItem>
-                <SelectItem value="sn">Senegal</SelectItem>
+                <SelectItem value="none">Aucun</SelectItem>
+                <SelectItem value="sn">Sénégal</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Switch defaultChecked />
-            <span>Revisions</span>
+            <span>Révisions</span>
           </div>
 
-          <Button variant="outline" size="sm" className="gap-1.5"><Star className="h-3.5 w-3.5" /> Save</Button>
-          <Button variant="outline" size="sm" className="gap-1.5"><Share2 className="h-3.5 w-3.5" /> Share</Button>
+          <Button variant="outline" size="sm" className="gap-1.5"><Star className="h-3.5 w-3.5" /> Enregistrer</Button>
+          <Button variant="outline" size="sm" className="gap-1.5"><Share2 className="h-3.5 w-3.5" /> Partager</Button>
           <Button size="sm" className="gap-1.5" onClick={onExport}>
-            <Download className="h-3.5 w-3.5" /> Export
+            <Download className="h-3.5 w-3.5" /> Exporter
           </Button>
         </div>
       </div>
