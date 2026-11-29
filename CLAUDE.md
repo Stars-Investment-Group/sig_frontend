@@ -232,9 +232,72 @@ daily one). Measured:
 - `EDEN_SF3_Marches_capitaux_T_2019-2026.csv` — genuinely empty, 0 series
   with any value. Empty at source.
 
-Neither the weekly nor the daily file is read yet: `lire-eden.py --tout`
-reaches them, but nothing maps them onto the pages. Foreign direct investment
-(2021), external position (2022) and education (2021) are stale at source.
+Both are read since 2026-11-29 by `scripts/lire-taux-umoa.py` — see below.
+Foreign direct investment (2021), external position (2022) and education
+(2021) are stale at source.
+
+#### Administered or market: the distinction that carries the display (2026-11-29)
+
+`scripts/lire-taux-umoa.py` reads the two capital-markets exports, 16 series
+and 8 345 observations, and `scripts/injecte-taux.mjs` writes them under
+`provider = "BCEAO-EDEN"`, `dataset = "EDEN-TAUX"`. `client/src/api/taux.ts`
+and `TauxUmoaCard` put them on the Policy Tracker — the **third measured
+block** of the product, after the UMOA-Titres curve and the inflation card.
+
+**A policy rate is decided, so its series is a staircase.** A market rate
+moves continuously. The reader measures the share of periods where the value
+changes and *asserts it against an expectation per series*, because confusing
+the two is how a page ends up announcing "BCEAO policy rate: 3.808 %", which
+no central bank ever publishes. Measured: administered series change 0–1 % of
+the time, market series 32–100 %. The separation is unambiguous.
+
+> **The trap, and it was walked into here first.** `SF3205H0AP`, "taux minimum
+> de soumissions à l'adjudication", is **exactly 3.500** in week 1 of 2024 —
+> the BCEAO's policy rate on that date. The coincidence is tempting and it is
+> wrong: the series changes 44 times in 137 weeks and takes values like 3.808.
+> It is the *observed* minimum of the banks' bids, which touches the floor
+> when liquidity is ample and leaves it otherwise.
+
+**Consequence to state rather than hide: the BCEAO's announced policy rate is
+not in these files.** The exports carry the Union's money market, not the
+Monetary Policy Committee's decision. The one decided rate they yield for the
+Union is the corridor ceiling — `SF3207H0AP`, the maximum bid rate, which
+*is* the marginal lending window since banks cannot bid above it: 5.50 % to
+week 22 of 2025, then 5.25 %, then 5.00 % since week 11 of 2026. The card
+labels that row "guichet de prêt marginal" and never "taux directeur".
+
+The foreign rates **are** administered and checkable: their steps fall on the
+real decision dates — the Fed on 2024-09-18 (−50 bp) and 2024-12-18, the ECB
+on 2024-06-12 and 2024-09-18. Current levels: Fed 4.00 %, ECB deposit 2.50 %,
+BoJ discount 1.25 %, BEAC auction 4.50 %.
+
+- **Only the steps are injected for an administered rate**, and that is
+  lossless, not sampling: a staircase is fully described by its steps, and
+  each step's date *is* the decision date. The Fed has 1 016 daily values and
+  seven levels; the other 1 009 rows repeat the previous one and cost storage,
+  request weight and page latency from West Africa. 8 345 observations reduce
+  to **1 152 rows**, 215 kB on the wire against 1.3 MB.
+- **A separate `dataset` keeps the two cards independent.**
+  `?provider=BCEAO-EDEN` alone already returns 5 159 rows / 825 kB for the
+  inflation card, which needs none of this. The route filters `dataset` on
+  strict equality, so one request serves one card.
+- **Two period shapes in one dataset**: `2026-W34` weekly, `2026-09-16`
+  daily. Unambiguous, and the frequency is the 7th character of the code
+  suffix anyway. Mixing them inside one *series* would be the fault; inside
+  one dataset it is not.
+- **The accent is lost at export.** The labels hold U+FFFD where an accent
+  belongs — the bytes are already damaged in the CSV and no encoding recovers
+  them. The reader carries its own French labels and keeps the raw one only to
+  check it is talking about the same series.
+
+> **One figure worth not smoothing.** At week 34 of 2026 the Union's 1-month
+> interbank rate is 5.40 % while the 1-day is 3.34 %, the 1-week 3.64 % and
+> the 3-month 3.88 %. That tenor sits above the rest of the curve. It is what
+> the source says, and on a thin market a single large trade sets a tenor.
+> Anything reading this table must not clamp it.
+
+Verified in the browser 2026-11-29: `api` against the stub, `mock` on the
+offline production bundle with zero requests, the same figures either way.
 
 The 31 quarterly UMOA-Titres bulletins (T1 2019 → T3 2026, no gap) are in
 `SIG/Docs/Bulletins`, and `scripts/lire-bulletins.py` reads them with

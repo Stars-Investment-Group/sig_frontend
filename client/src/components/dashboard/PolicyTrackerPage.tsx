@@ -11,6 +11,7 @@ import { type Tone } from "@/data/policy";
 import { useCentralBanks, usePolicyActions } from "@/api/policy";
 import { sourceAttr } from "@/api/useApiData";
 import { DetailPrive } from "@/auth/Gate";
+import { TauxUmoaCard } from "@/components/dashboard/TauxUmoaCard";
 
 /* =========================================================================
  * Policy Tracker — Suivi des décisions de politique économique & monétaire.
@@ -90,6 +91,12 @@ export function PolicyTrackerPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* ===== Taux mesurés ===== */}
+      {/* Place avant les six banques : les chiffres mesurés passent devant
+          les blocs de maquette, pour qu'on ne prenne pas les seconds pour
+          les premiers. */}
+      <TauxUmoaCard />
 
       {/* ===== Banques centrales ===== */}
       <div className="space-y-4">
