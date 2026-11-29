@@ -21,6 +21,7 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { libelleBloc } from "@/lib/libelles";
 import { InflationUemoaCard } from "@/components/dashboard/InflationUemoaCard";
+import { FinancesUemoaCard } from "@/components/dashboard/FinancesUemoaCard";
 
 /**
  * Indicators — vue multi-pays du catalogue du module 2.
@@ -201,6 +202,7 @@ export function IndicatorsPage() {
            plus bas aurait laisse croire que les chiffres du dessus le
            sont aussi. ===== */}
       <InflationUemoaCard />
+      <FinancesUemoaCard />
 
       {/* ===== Blocs ===== */}
       <nav className="flex flex-wrap gap-1.5" aria-label="Familles d'indicateurs">

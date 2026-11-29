@@ -310,6 +310,47 @@ what those rows hold. Undo is one statement:
 The table now holds **13 824 measured observations**: 4 991 DBnomics, 5 159
 EDEN annual and monthly, 1 152 EDEN rates, 2 522 UMOA-Titres bulletins.
 
+#### The labelled measured blocks — four in place, 2026-11-29
+
+While the `macro_data` decision is open, measured data reaches the screen the
+only way that breaks nothing: as **labelled blocks** beside the mockup ones,
+each carrying `data-source` so its provenance is assertable, each with a
+generated fallback as its floor.
+
+| block | page | source | request |
+|---|---|---|---|
+| `CourbeTauxCard` | Marchés | UMOA-Titres curve, 408 readings | static fixture |
+| `InflationUemoaCard` | Indicateurs | EDEN, 92 months × 9 entities | `?provider=BCEAO-EDEN` |
+| `TauxUmoaCard` | Tracker de Politique | EDEN rates, 1 152 rows | `?dataset=EDEN-TAUX` |
+| `FinancesUemoaCard` | Indicateurs | bulletins, 2014–2024 × 9 | `?provider=UMOA-TITRES&dataset=BULLETIN` |
+
+Two rules this pattern follows, and they are why it is safe:
+
+- **Each block asks for its own slice.** One `provider` or `dataset` filter per
+  card, so the inflation card's 825 kB and the rates card's 215 kB never travel
+  together, and a card added later costs only its own request.
+- **The fallback is generated from the same file the injector used**, never
+  transcribed. `eden-vers-fixture.py`, `taux-vers-fixture.py`,
+  `finances-vers-fixture.py`. Copying measured figures by hand would make them
+  mockup fixtures, wrong at the first typo.
+
+**`FinancesUemoaCard` is the best-verified data in the repo** — three
+independent checks, all passed (see the bulletins section). Two of its figures
+will look wrong and are not: **Senegal at −13.7 % of GDP in 2024**, the deficit
+after the concealed commitments were revealed, and Guinea-Bissau at −8.2 %. A
+card that clamped those would erase the most notable thing in the series. The
+3 % colour threshold is the UEMOA convergence pact's ceiling, not a design
+choice.
+
+**`?dataset=BULLETIN` is the separation, not an optimisation.** The bulletins
+print 2025 and 2026 with an asterisk; those projections live under
+`BULLETIN-PROJ` because the table has no `isForecast` column. Asking for the
+measured dataset is what makes it impossible for a forecast to enter the
+history, and the card's own header proves it: `Solde 2024`, never 2026.
+
+Verified in the browser 2026-11-29 for each block: `api` against the stub,
+`mock` on the offline production bundle with zero requests, same figures.
+
 #### What the measured sources could actually fill — 14 of 24, measured 2026-11-29
 
 `scripts/couverture-uemoa.py` answers this by counting, not by estimating: for
