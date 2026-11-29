@@ -63,3 +63,8 @@ coverage/
 
 # Seed genere depuis les donnees statiques (derive, non versionne).
 seed-sig.sql
+
+# Sortie intermediaire du lecteur de courbes : 5 Mo regenerables
+# a tout moment depuis les classeurs. La fixture publiee, elle, est
+# versionnee (client/src/data/courbesUmoa.ts).
+courbes.json
