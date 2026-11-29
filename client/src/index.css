@@ -151,6 +151,44 @@
     @apply bg-card border border-border rounded-lg shadow-sm;
   }
 
+  /* -------------------------------------------------- tableaux longs
+   * En-tête qui reste visible pendant le défilement des lignes.
+   *
+   * Sur un tableau de 24 pays, l'en-tête disparaît au bout d'un écran et
+   * l'on ne sait plus quelle colonne on lit. Quatre détails décident ici
+   * entre « ça marche » et « ça ne fait rien, sans erreur » :
+   *
+   * 1. `sticky` se pose sur les `th`, jamais sur le `thead` : un élément
+   *    de groupe de tableau n'est pas positionnable de façon fiable.
+   *
+   * 2. Le fond doit être sur la **cellule**. Le poser sur le `tr`, comme
+   *    c'était le cas, le laisse dans le flux : les lignes défileraient
+   *    alors visiblement à travers l'en-tête.
+   *
+   * 3. Le fond doit être **opaque**. Une teinte translucide (`bg-muted/40`)
+   *    laisse passer le texte des lignes qui glissent dessous — le défaut
+   *    est discret à l'arrêt et illisible en mouvement.
+   *
+   * 4. La séparation doit être une ombre intérieure, pas une bordure.
+   *    Avec `border-collapse`, une bordure appartient à la grille du
+   *    tableau et non à la cellule : elle se détache et défile pendant
+   *    que l'en-tête, lui, reste.
+   *
+   * Le conteneur, lui, doit porter `.tableau-long` : `position: sticky`
+   * se rattache à la plus proche boîte de défilement, et les tableaux
+   * vivaient dans un `overflow-x-auto` qui en est une. L'en-tête s'y
+   * serait collé à un conteneur qui ne défile pas verticalement — donc
+   * à rien du tout.
+   */
+  .tableau-long {
+    @apply max-h-[65vh] overflow-auto;
+  }
+
+  .th-collant {
+    @apply sticky top-0 z-10 bg-muted;
+    box-shadow: inset 0 -1px 0 hsl(var(--border));
+  }
+
   .indicator-value {
     @apply text-2xl font-bold text-foreground tabular-nums;
   }

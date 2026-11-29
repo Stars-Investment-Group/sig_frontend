@@ -163,14 +163,14 @@ export function CourbeTauxCard() {
       </div>
 
       {/* Le detail chiffre : un graphique se lit, un tableau se verifie. */}
-      <div className="mt-4 overflow-x-auto">
+      <div className="tableau-long mt-4">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <th className="py-2 pr-3 font-medium">Maturité</th>
-              <th className="py-2 pr-3 text-right font-medium">Après lissage</th>
-              <th className="py-2 pr-3 text-right font-medium">Zéro coupon</th>
-              <th className="py-2 text-right font-medium">Var. hebdo.</th>
+              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <th className="th-collant py-2 pr-3 font-medium">Maturité</th>
+              <th className="th-collant py-2 pr-3 text-right font-medium">Après lissage</th>
+              <th className="th-collant py-2 pr-3 text-right font-medium">Zéro coupon</th>
+              <th className="th-collant py-2 text-right font-medium">Var. hebdo.</th>
             </tr>
           </thead>
           <tbody>

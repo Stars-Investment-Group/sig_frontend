@@ -146,16 +146,16 @@ export function RegionsPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="tableau-long">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-                <th className="px-3 py-2.5 font-medium">{t("regions.col.country")}</th>
-                <th className="px-3 py-2.5 font-medium">{t("regions.col.code")}</th>
-                <th className="px-3 py-2.5 font-medium">{t("regions.col.region")}</th>
-                <th className="px-3 py-2.5 font-medium">{t("regions.col.regime")}</th>
-                <th className="px-3 py-2.5 font-medium">{t("regions.col.risk")}</th>
-                <th className="px-3 py-2.5 font-medium">{t("regions.col.status")}</th>
+                <th className="th-collant px-3 py-2.5 font-medium">{t("regions.col.country")}</th>
+                <th className="th-collant px-3 py-2.5 font-medium">{t("regions.col.code")}</th>
+                <th className="th-collant px-3 py-2.5 font-medium">{t("regions.col.region")}</th>
+                <th className="th-collant px-3 py-2.5 font-medium">{t("regions.col.regime")}</th>
+                <th className="th-collant px-3 py-2.5 font-medium">{t("regions.col.risk")}</th>
+                <th className="th-collant px-3 py-2.5 font-medium">{t("regions.col.status")}</th>
               </tr>
             </thead>
             <tbody>

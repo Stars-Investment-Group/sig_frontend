@@ -353,14 +353,14 @@ export function IndicatorsPage() {
 
       {/* ===== Tableau ===== */}
       <div className="overflow-hidden rounded-xl border border-border">
-        <div className="overflow-x-auto">
+        <div className="tableau-long">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                <th className="px-4 py-3 font-medium">Pays</th>
-                <th className="px-4 py-3 text-center font-medium">Régime</th>
+              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <th className="th-collant px-4 py-3 font-medium">Pays</th>
+                <th className="th-collant px-4 py-3 text-center font-medium">Régime</th>
                 {indicators.map((indicator) => (
-                  <th key={indicator.code} className="px-3 py-3 text-right font-medium">
+                  <th key={indicator.code} className="th-collant px-3 py-3 text-right font-medium">
                     <button
                       onClick={() => setActiveCode(indicator.code)}
                       className={cn(
@@ -374,7 +374,7 @@ export function IndicatorsPage() {
                   </th>
                 ))}
                 {showTrajectory && (
-                  <th className="px-4 py-3 text-right font-medium">Trajectoire</th>
+                  <th className="th-collant px-4 py-3 text-right font-medium">Trajectoire</th>
                 )}
               </tr>
             </thead>

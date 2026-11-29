@@ -343,23 +343,23 @@ export function ScreenerPage() {
           </div>
 
           <Card className="card-surface overflow-hidden">
-            <div className="overflow-x-auto">
+            <div className="tableau-long">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <th className="w-9 px-3 py-3" aria-label="Sélection" />
-                    <th className="px-4 py-3 font-medium">Pays</th>
-                    <th className="px-4 py-3 font-medium">Régime</th>
-                    <th className="px-4 py-3 text-center font-medium">Risque</th>
+              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                    <th className="th-collant w-9 px-3 py-3" aria-label="Sélection" />
+                    <th className="th-collant px-4 py-3 font-medium">Pays</th>
+                    <th className="th-collant px-4 py-3 font-medium">Régime</th>
+                    <th className="th-collant px-4 py-3 text-center font-medium">Risque</th>
                     {criteria.map((c) => (
-                      <th key={c.key} className="px-4 py-3 text-right font-medium">
+                      <th key={c.key} className="th-collant px-4 py-3 text-right font-medium">
                         <button onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 hover:text-foreground">
                           {c.label}
                           <ArrowUpDown className={`h-3 w-3 ${sortKey === c.key ? "text-primary" : ""}`} />
                         </button>
                       </th>
                     ))}
-                    <th className="px-4 py-3 text-center font-medium">Tendance</th>
+                    <th className="th-collant px-4 py-3 text-center font-medium">Tendance</th>
                   </tr>
                 </thead>
                 <tbody>
