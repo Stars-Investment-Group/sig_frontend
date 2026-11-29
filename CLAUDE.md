@@ -177,6 +177,46 @@ DBnomics stops at 2024. The source for 2025–2026 is the Bank's own database, *
 3. `POST variablesDAO.php` with `idSousSecteur=…&idLocalite=…&idFrequence=…` → the variable catalogue, as an HTML table of code + label. `SR3` at frequency `M` returns **98 monthly variables**, among them `SR3017M0BP` — "Indice des prix à la consommation".
 4. `POST rapport.php` with `secteurs`, `sous_secteurs` and `listVarsMultiple` → the extraction itself (HTML, or the UI's Excel export).
 
+#### EDEN was exported by hand on 2026-11-29 — and it does carry 2026
+
+The question that stayed open for weeks is settled. **26 CSV exports**
+(7.2 MB) sit in `SIG/Docs/EDEN`, downloaded manually because the portal
+refuses automated clients, and `scripts/lire-eden.py` reads them.
+
+- **The monthly series run to August–September 2026.** Prices, money,
+  banking, production, capital markets, commodities. CPI (`SR3017M0BP`) is
+  complete for all 8 UEMOA states *and* the union aggregate, 92 months from
+  2019-01 to 2026-08.
+- **The annual series stop at 2025**, and that is not a gap: 2026 annual
+  figures do not exist anywhere yet.
+- **All 22 codes of the cadrage were found** — the 15 grandeurs across their
+  annual and monthly variants. `lire-eden.py` reports any that go missing.
+- **5 159 observations** for those 15 series, against the 4 991 already in
+  `economic_indicators` from DBnomics. Roughly double the measured data, and
+  it reaches 2026 where DBnomics stopped at 2024.
+
+Three things the format imposes, each verified across the 26 files:
+
+- **A declared column is not a datum.** EDEN always emits columns up to the
+  requested end year, empty ones included. This project nearly announced
+  2026 coverage on that basis alone; the truth is the last **filled** cell.
+- **The decimal separator is a comma and there is no thousands separator** —
+  all 470 457 values share one shape. Nine cells of `SR2232M0AP` hold the
+  word « recuperation » instead of a number; they are dropped *and counted*.
+- **Two exports can carry the same series.** `IPC_CIV_mensuel` and
+  `SR3_Prix_M` both hold the Ivorian CPI, giving 32 duplicate periods. Since
+  `economic_indicators` has **no unique constraint**, injecting as-is would
+  stack rows silently. The reader keeps one per (series, period) and reports
+  any case where the two files *disagree* — there were none.
+
+Three EDEN files came back **empty**: capital markets at daily, weekly and
+quarterly frequency. Those were the BRVM and policy-rate series listed as a
+bonus below, not part of the 15. Foreign direct investment (2021), external
+position (2022) and education (2021) are stale at source.
+
+The 31 quarterly UMOA-Titres bulletins (T1 2019 → T3 2026, no gap) are in
+`SIG/Docs/Bulletins`; nothing reads them yet.
+
 Three consequences worth having in mind before anyone plans this work:
 
 - **EDEN carries monthly and quarterly frequencies** (`J H M T S A`). The 119 series in the database are annual because *DBnomics* only republishes the annual ones — not because the BCEAO only produces those. Going to EDEN is therefore not merely "2025 and 2026": it can also turn an annual series into a monthly one, which is what the pages actually display.
