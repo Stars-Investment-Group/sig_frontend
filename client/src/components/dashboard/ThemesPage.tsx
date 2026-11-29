@@ -126,7 +126,7 @@ function ThemeGrid({ onOpen }: { onOpen: (code: string) => void }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Themes Explorer</h1>
+          <h1 className="text-2xl font-bold text-foreground">Explorateur de thèmes</h1>
           <p className="text-sm text-muted-foreground">
             Naviguer par sujet d&apos;analyse plutôt que par pays ou par région.
           </p>
@@ -274,7 +274,7 @@ function ThemeDetailView({ theme, onBack }: { theme: ThemeDetail; onBack: () => 
           </span>
           <div>
             <Breadcrumb
-              items={[{ label: "Themes", href: "/themes" }, { label: theme.name }]}
+              items={[{ label: "Thèmes", href: "/themes" }, { label: theme.name }]}
               className="mb-1"
             />
             <h1 className="text-2xl font-bold text-foreground">{theme.name}</h1>

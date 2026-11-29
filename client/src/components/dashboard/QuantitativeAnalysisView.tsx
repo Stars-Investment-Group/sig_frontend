@@ -19,12 +19,12 @@ import {
 
 const MODULES = [
   "Macro Snapshot",
-  "Forecast Engine",
+  "Moteur de prévision",
   "Fiscal & External",
   "Financial Markets",
   "Strategic Sector Monitor",
   "Peer Comparison",
-  "Data Quality",
+  "Qualité des données",
 ];
 
 const SECTION_PADDING = "card-surface p-5";
@@ -130,8 +130,8 @@ function Module1() {
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className={SECTION_PADDING}>
-          <H>Forecast vs Consensus</H>
-          <p className="mb-3 text-xs text-muted-foreground">Real GDP Growth (%) — zone d'incertitude</p>
+          <H>Prévision vs consensus</H>
+          <p className="mb-3 text-xs text-muted-foreground">Croissance du PIB réel (%) — zone d'incertitude</p>
           <GrowthVsConsensusChart />
         </div>
         <div className={SECTION_PADDING}>
@@ -195,7 +195,7 @@ function Module3() {
   return (
     <div className="space-y-6">
       <div className={SECTION_PADDING}>
-        <H>Fiscal &amp; External Balance</H>
+        <H>Fiscal &amp; Balance externe</H>
         <p className="mb-3 text-xs text-muted-foreground">% of GDP, 2023-2027F</p>
         <FiscalExternalChart />
       </div>
@@ -222,7 +222,7 @@ function Module4() {
         <YieldCurveChart />
       </div>
       <div className={SECTION_PADDING}>
-        <H>EMBI Spread</H>
+        <H>Spread EMBI</H>
         <p className="mb-3 text-xs text-muted-foreground">Écarts EMBI (bps)</p>
         <EmbiSpreadChart />
         <table className="mt-4 w-full text-sm">
@@ -309,7 +309,7 @@ function Module7() {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div className={`${SECTION_PADDING} lg:col-span-2`}>
-        <H>Data Quality Scores</H>
+        <H>Scores de qualité des données</H>
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {dataQualityScores.map((s) => (
             <div key={s.label} className="flex items-center gap-4 rounded-lg border border-border p-3">
@@ -428,7 +428,7 @@ function FiscalExternalChart() {
       {[-3,-2,-1,0].map((g)=>{ const gy = y(g); return (<g key={g}><line x1={pad.left} x2={W-pad.right} y1={gy} y2={gy} className="stroke-border" strokeDasharray="3 3" /><text x={pad.left-5} y={gy+3} textAnchor="end" fontSize="9" className="fill-muted-foreground tabular-nums">{g}%</text></g>); })}
       <line x1={pad.left} x2={W-pad.right} y1={zeroY} y2={zeroY} stroke="#94A3B8" />
       {data.map((d,i)=>(<g key={d.year}><rect x={x(i)-barW-2} y={y(Math.min(0,d.fiscal))} width={barW} height={Math.abs(zeroY-y(d.fiscal))} fill="#EF4444" rx={2} /><rect x={x(i)+2} y={y(Math.min(0,d.current))} width={barW} height={Math.abs(zeroY-y(d.current))} fill="#F59E0B" rx={2} /><text x={x(i)} y={H-10} textAnchor="middle" fontSize="9" className="fill-muted-foreground">{d.year}</text></g>))}
-      <g transform={`translate(${pad.left}, ${pad.top-4})`}><rect x={0} y={-7} width={10} height={10} fill="#EF4444" rx={2} /><text x={15} y={3} fontSize="9" className="fill-muted-foreground">Fiscal</text><rect x={60} y={-7} width={10} height={10} fill="#F59E0B" rx={2} /><text x={75} y={3} fontSize="9" className="fill-muted-foreground">Current Acct</text></g>
+      <g transform={`translate(${pad.left}, ${pad.top-4})`}><rect x={0} y={-7} width={10} height={10} fill="#EF4444" rx={2} /><text x={15} y={3} fontSize="9" className="fill-muted-foreground">Fiscal</text><rect x={60} y={-7} width={10} height={10} fill="#F59E0B" rx={2} /><text x={75} y={3} fontSize="9" className="fill-muted-foreground">Solde courant</text></g>
     </svg>
   );
 }

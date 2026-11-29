@@ -16,11 +16,11 @@ import { sourceAttr } from "@/api/useApiData";
 
 const COLUMNS = [
   { key: "overall", label: "Overall" },
-  { key: "growth", label: "Growth Momentum" },
-  { key: "inflation", label: "Inflation Outlook" },
-  { key: "external", label: "External Balance" },
-  { key: "fiscal", label: "Fiscal Sustainability" },
-  { key: "policy", label: "Monetary Stance" },
+  { key: "growth", label: "Dynamique de croissance" },
+  { key: "inflation", label: "Perspective d’inflation" },
+  { key: "external", label: "Balance externe" },
+  { key: "fiscal", label: "Soutenabilité budgétaire" },
+  { key: "policy", label: "Orientation monétaire" },
 ] as const;
 
 /** Les cinq paliers de la legende, du moins risque au plus risque. */

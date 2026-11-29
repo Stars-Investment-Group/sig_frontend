@@ -16,6 +16,7 @@ import {
   indicatorsByFamily,
 } from "@/data/mockData";
 import { cn } from "@/lib/utils";
+import { libelleBloc, libelleCategorie } from "@/lib/libelles";
 
 /**
  * Onglet Trends & Signals — planche P5.
@@ -114,7 +115,7 @@ export function TrendsTab({ profile }: { profile: CountryProfile }) {
         </div>
 
         <div className="card-surface p-4">
-          <p className="text-xs font-medium text-muted-foreground">Trend Score</p>
+          <p className="text-xs font-medium text-muted-foreground">Score de tendance</p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
             {trendScore}
             <span className="text-sm font-medium text-muted-foreground">/100</span>
@@ -386,7 +387,7 @@ export function TrendsTab({ profile }: { profile: CountryProfile }) {
                       <span className="text-xs font-medium text-foreground">{row.signal}</span>
                     </span>
                   </td>
-                  <td className="px-2 py-2.5 text-xs text-muted-foreground">{row.category}</td>
+                  <td className="px-2 py-2.5 text-xs text-muted-foreground">{libelleCategorie(row.category)}</td>
                   <td className="px-2 py-2.5">
                     <span
                       className={cn(
@@ -409,7 +410,7 @@ export function TrendsTab({ profile }: { profile: CountryProfile }) {
 
       {/* ===== Revisions ===== */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <SectionCard title="Forecast Revision Deltas" subtitle="Depuis quatre semaines">
+        <SectionCard title="Écarts de révision des prévisions" subtitle="Depuis quatre semaines">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -521,7 +522,7 @@ export function TrendsTab({ profile }: { profile: CountryProfile }) {
  * forces de ses series : une seule ne suffirait pas a parler pour une famille.
  */
 const TREND_BLOCKS = INDICATOR_BLOCKS.map((block) => ({
-  label: block,
+  label: libelleBloc(block),
   codes: indicatorsByBlock(block).map((i) => i.code),
 }));
 
@@ -572,7 +573,7 @@ function TrendMatrix({ profile }: { profile: CountryProfile }) {
                   <span className="ml-1 font-normal normal-case">({h.hint})</span>
                 </th>
               ))}
-              <th className="px-2 py-2 font-medium">Trend Strength</th>
+              <th className="px-2 py-2 font-medium">Force de la tendance</th>
             </tr>
           </thead>
           <tbody>
@@ -810,7 +811,7 @@ function buildComposites(profile: CountryProfile) {
   const code = profile.country.code;
   // Chaque composite agrege un bloc entier, pas une serie isolee.
   const definitions: { label: string; block: Parameters<typeof indicatorsByBlock>[0] }[] = [
-    { label: "Growth Momentum", block: "Growth" },
+    { label: "Dynamique de croissance", block: "Growth" },
     { label: "Inflation Momentum", block: "Inflation" },
     { label: "Financial Momentum", block: "Financial Conditions" },
   ];
@@ -837,7 +838,7 @@ function buildSurprises(profile: CountryProfile) {
   const code = profile.country.code;
   const j = (key: string, amp: number) => round2((hash01(`${code}:surprise:${key}`) - 0.5) * amp);
   return [
-    { label: "Growth Surprise", value: j("growth", 1.2), polarity: "higherBetter" as const },
+    { label: "Surprise de croissance", value: j("growth", 1.2), polarity: "higherBetter" as const },
     { label: "Inflation Surprise", value: j("inflation", 1.0), polarity: "lowerBetter" as const },
     { label: "Fiscal Surprise", value: j("fiscal", 0.8), polarity: "higherBetter" as const },
   ];

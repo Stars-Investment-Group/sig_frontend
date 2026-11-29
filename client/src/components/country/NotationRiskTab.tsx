@@ -151,7 +151,7 @@ export function NotationRiskTab({ profile }: { profile: CountryProfile }) {
         </div>
 
         <div className="card-surface p-4">
-          <p className="text-xs font-medium text-muted-foreground">Outlook</p>
+          <p className="text-xs font-medium text-muted-foreground">Perspective</p>
           <p
             className={cn(
               "mt-1 text-2xl font-bold",

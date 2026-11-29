@@ -72,7 +72,7 @@ export const globalKpis: IndicatorKpi[] = [
   {
     id: "rate",
     qualifier: "Weighted Avg.",
-    label: "Global Policy Rate",
+    label: "Global Taux directeur",
     value: "4.25",
     unit: "%",
     subtitle: "Central banks",
@@ -238,7 +238,7 @@ export const topMovers: CountryMover[] = STATIC_COUNTRIES.map((c) =>
   .slice(0, 6);
 
 
-/* ================= Range 4 — What Changed & Country Screener ================= */
+/* ================= Range 4 — What Changed & Screener pays ================= */
 
 export interface ChangeLog {
   date: string;
@@ -504,7 +504,7 @@ export interface GuideFeature {
 }
 
 export const guideFeatures: GuideFeature[] = [
-  { icon: "screener", title: "Filtrer les pays", text: "Utilisez le Country Screener pour trier par régime, risque et indicateurs clés." },
+  { icon: "screener", title: "Filtrer les pays", text: "Utilisez le Screener pays pour trier par régime, risque et indicateurs clés." },
   { icon: "movers", title: "Suivre les mouvements", text: "Surveillez les Top Movers et les changements récents de notation chaque semaine." },
   { icon: "events", title: "Anticiper les événements", text: "Consultez le calendrier des publications et décisions de politique monétaire (30 jours)." },
   { icon: "confidence", title: "Évaluer la confiance", text: "La jauge de confiance indique la fiabilité des données pour chaque indicateur." },
@@ -765,7 +765,7 @@ export const growthForecastVsConsensus: { year: string; sig: number; consensus: 
   { year: "2027F", sig: 7.0, consensus: 6.7, low: 6.4, high: 7.4 },
 ];
 
-/** Inflation vs Policy Rate path + bande cible 2-4%. */
+/** Inflation vs Taux directeur path + bande cible 2-4%. */
 export const inflationRatePath: { year: string; inflation: number; rate: number }[] = [
   { year: "2024", inflation: 3.1, rate: 4.50 },
   { year: "2025F", inflation: 2.3, rate: 3.00 },
@@ -780,14 +780,14 @@ export interface KeyMetricPair {
 }
 
 export const macroKeyMetrics: KeyMetricPair[] = [
-  { label: "Real GDP Growth (%)", "2024": "5.8", "2025F": "6.4" },
+  { label: "Croissance du PIB réel (%)", "2024": "5.8", "2025F": "6.4" },
   { label: "Inflation (CPI Avg, %)", "2024": "3.1", "2025F": "2.3" },
-  { label: "Policy Rate (%, eop)", "2024": "4.50", "2025F": "3.00" },
-  { label: "Fiscal Balance (% GDP)", "2024": "-2.8", "2025F": "-3.1" },
-  { label: "Current Account (% GDP)", "2024": "-2.3", "2025F": "-1.9" },
+  { label: "Taux directeur (%, eop)", "2024": "4.50", "2025F": "3.00" },
+  { label: "Solde budgétaire (% GDP)", "2024": "-2.8", "2025F": "-3.1" },
+  { label: "Solde courant (% du PIB)", "2024": "-2.3", "2025F": "-1.9" },
 ];
 
-/* ================= Module 2: Forecast Engine ================= */
+/* ================= Module 2: Moteur de prévision ================= */
 
 export interface ForecastAssumption {
   label: string;
@@ -798,7 +798,7 @@ export const forecastAssumptions: ForecastAssumption[] = [
   { label: "Cocoa Price (USD/t)", value: "4 500" },
   { label: "Oil Price (Brent, USD/bbl)", value: "78" },
   { label: "Global Growth (%)", value: "3.1" },
-  { label: "Regional Policy Rate (%)", value: "3.00" },
+  { label: "Regional Taux directeur (%)", value: "3.00" },
   { label: "FX XOF/USD", value: "575" },
 ];
 
@@ -849,7 +849,7 @@ export interface MarketTableRow {
 export const marketTableData: MarketTableRow[] = [
   { metric: "5Y Yield", value: "5.90%" },
   { metric: "10Y Yield", value: "6.85%" },
-  { metric: "EMBI Spread (bps)", value: "385" },
+  { metric: "Spread EMBI (pb)", value: "385" },
   { metric: "CDS 5Y (bps)", value: "240" },
   { metric: "Eurobond 2032", value: "6.30%" },
 ];
@@ -879,7 +879,7 @@ export interface SectorMetric {
 
 export const cocoaMetrics: SectorMetric[] = [
   { label: "Production (Mt)", value: "2.5" },
-  { label: "Export Value (USD B)", value: "5.2" },
+  { label: "Exportations (Md USD)", value: "5.2" },
   { label: "Avg Price (USD/t)", value: "4 500" },
   { label: "Farm Gate Price (XOF/kg)", value: "1 800" },
 ];
@@ -894,7 +894,7 @@ export const waemuPeers: PeerRow[] = [
   { country: "Niger", code: "SEN", growth: 4.2, inflation: 3.3, fiscal: -3.0 },
 ];
 
-/* ================= Module 7: Data Quality ================= */
+/* ================= Module 7: Qualité des données ================= */
 
 export interface QualityScore {
   label: string;
@@ -917,10 +917,10 @@ export interface DataUpdateRow {
 }
 
 export const recentDataUpdates: DataUpdateRow[] = [
-  { indicator: "Real GDP Growth", date: "May 16, 2025", freshness: "1 month", frequency: "Annual" },
-  { indicator: "Inflation (CPI)", date: "Apr 30, 2025", freshness: "2 weeks", frequency: "Monthly" },
-  { indicator: "Policy Rate", date: "Mar 20, 2025", freshness: "2 months", frequency: "Quarterly" },
-  { indicator: "Current Account", date: "May 16, 2025", freshness: "1 month", frequency: "Annual" },
+  { indicator: "Croissance du PIB réel", date: "16 mai 2025", freshness: "1 mois", frequency: "Annuelle" },
+  { indicator: "Inflation (CPI)", date: "30 avr. 2025", freshness: "2 semaines", frequency: "Mensuelle" },
+  { indicator: "Taux directeur", date: "20 mars 2025", freshness: "2 mois", frequency: "Trimestrielle" },
+  { indicator: "Solde courant", date: "16 mai 2025", freshness: "1 mois", frequency: "Annuelle" },
 ];
 
 

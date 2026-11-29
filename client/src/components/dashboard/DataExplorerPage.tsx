@@ -16,8 +16,9 @@ import { exportCsv } from "@/utils/exportCsv";
 import { useExplorerSeries, type ExplorerSeries } from "@/api/explorer";
 import { sourceAttr } from "@/api/useApiData";
 import { useI18n } from "@/lib/i18n";
+import { libelleFrequence } from "@/lib/libelles";
 
-/* Échantillon de données Côte d'Ivoire — Real GDP Growth (YoY) 2015–2024 */
+/* Échantillon de données Côte d'Ivoire — Croissance du PIB réel (g.a.) 2015–2024 */
 
 /**
  * Millesimes reels issus du jeu statique : une ligne par periode, avec la
@@ -43,11 +44,11 @@ export interface RelatedIndicator {
 }
 
 const relatedIndicators: RelatedIndicator[] = [
-  { name: "Real GDP (Constant 2015 US$)", latest: "$81.45B", yoy: "6.2%", dir: "up" },
-  { name: "GDP per Capita (Constant US$)", latest: "$2,868", yoy: "4.1%", dir: "up" },
-  { name: "GDP Growth (Quarterly YoY)", latest: "6.4%", yoy: "0.7 pp", dir: "up" },
-  { name: "Inflation, CPI (Annual %)", latest: "3.5%", yoy: "-0.3 pp", dir: "down" },
-  { name: "Investment (% of GDP)", latest: "22.7%", yoy: "0.9 pp", dir: "up" },
+  { name: "PIB réel (USD constants 2015)", latest: "$81.45B", yoy: "6.2%", dir: "up" },
+  { name: "PIB par habitant (USD constants)", latest: "$2,868", yoy: "4.1%", dir: "up" },
+  { name: "Croissance du PIB (trim., g.a.)", latest: "6.4%", yoy: "0.7 pp", dir: "up" },
+  { name: "Inflation, IPC (annuelle, %)", latest: "3.5%", yoy: "-0.3 pp", dir: "down" },
+  { name: "Investissement (% du PIB)", latest: "22.7%", yoy: "0.9 pp", dir: "up" },
 ];
 
 const revisionHistory = [
@@ -62,8 +63,8 @@ const releaseCalendar = [
   { date: "May 15, 2027", event: "Révision annuelle", source: "World Bank - WDI" },
 ];
 
-const qaBadges = ["Timeliness", "Exactitude", "Complétude", "Cohérence"];
-const tags = ["#Growth", "#National Accounts", "#Real GDP", "#YoY", "#Macro"];
+const qaBadges = ["Fraîcheur", "Exactitude", "Complétude", "Cohérence"];
+const tags = ["#Croissance", "#ComptesNationaux", "#PIBréel", "#GlissementAnnuel", "#Macro"];
 
 const SECTION_PADDING = "card-surface p-5";
 
@@ -146,7 +147,7 @@ export function DataExplorerPage() {
 
     if (!includeMeta) return base;
     return base.map((row) => ({
-      indicator: "Real GDP Growth (YoY)",
+      indicator: "Croissance du PIB réel (g.a.)",
       countryCode: EXPLORER_COUNTRY,
       unit: "%",
       source: "IMF - WEO",
@@ -212,7 +213,7 @@ export function DataExplorerPage() {
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className={SECTION_PADDING}>
           <div className="flex flex-wrap items-center gap-2">
-            <H>Real GDP Growth (YoY)</H>
+            <H>Croissance du PIB réel (g.a.)</H>
             <Badge className="bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400">
               Official
             </Badge>
@@ -678,10 +679,10 @@ export function DataExplorerPage() {
 
 function qualityDesc(name: string): string {
   switch (name) {
-    case "Timeliness": return "Data released within expected timeframe.";
-    case "Exactitude": return "Source data is consistent and reliable.";
-    case "Complétude": return "No missing observations in selected range.";
-    case "Cohérence": return "Methodology consistent over time.";
+    case "Fraîcheur": return "Publiée dans les délais attendus.";
+    case "Exactitude": return "Données source cohérentes et fiables.";
+    case "Complétude": return "Aucune observation manquante sur la période.";
+    case "Cohérence": return "Méthodologie stable dans le temps.";
     default: return "";
   }
 }
@@ -706,9 +707,9 @@ function FilterBar({
           <Select defaultValue="gdp">
             <SelectTrigger className="mt-1 h-9 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="gdp">Real GDP Growth (YoY)</SelectItem>
+              <SelectItem value="gdp">Croissance du PIB réel (g.a.)</SelectItem>
               <SelectItem value="inflation">Inflation (CPI %)</SelectItem>
-              <SelectItem value="fiscal">Fiscal Balance (% GDP)</SelectItem>
+              <SelectItem value="fiscal">Solde budgétaire (% GDP)</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -747,7 +748,7 @@ function FilterBar({
           <Select defaultValue={frequency}>
             <SelectTrigger className="mt-1 h-9 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value={frequency}>{frequency}</SelectItem>
+              <SelectItem value={frequency}>{libelleFrequence(frequency)}</SelectItem>
             </SelectContent>
           </Select>
         </div>

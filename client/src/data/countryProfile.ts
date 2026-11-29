@@ -277,12 +277,12 @@ function buildForecastRows(
     now: number;
     polarity: "higherBetter" | "lowerBetter";
   }[] = [
-    { indicator: "Real GDP Growth (%)", now: metrics.growth, polarity: "higherBetter" },
+    { indicator: "Croissance du PIB réel (%)", now: metrics.growth, polarity: "higherBetter" },
     { indicator: "Inflation, avg (%)", now: metrics.inflation, polarity: "lowerBetter" },
-    { indicator: "Fiscal Balance (% GDP)", now: metrics.fiscalBalance, polarity: "higherBetter" },
-    { indicator: "Current Account (% GDP)", now: metrics.currentAccount, polarity: "higherBetter" },
-    { indicator: "Policy Rate (%)", now: metrics.policyRate, polarity: "lowerBetter" },
-    { indicator: "Unemployment (%)", now: metrics.unemployment, polarity: "lowerBetter" },
+    { indicator: "Solde budgétaire (% GDP)", now: metrics.fiscalBalance, polarity: "higherBetter" },
+    { indicator: "Solde courant (% du PIB)", now: metrics.currentAccount, polarity: "higherBetter" },
+    { indicator: "Taux directeur (%)", now: metrics.policyRate, polarity: "lowerBetter" },
+    { indicator: "Chômage (%)", now: metrics.unemployment, polarity: "lowerBetter" },
   ];
 
   return definitions.map((d) => {
@@ -385,7 +385,7 @@ export function getCountryProfile(
   const kpis: ProfileKpi[] = [
     {
       id: "growth",
-      label: "Real GDP Growth",
+      label: "Croissance du PIB réel",
       value: pct(metrics.growth),
       delta: lastChange(src, country.code, "real_gdp_growth"),
       deltaLabel: "vs période précédente",
@@ -405,7 +405,7 @@ export function getCountryProfile(
     },
     {
       id: "fiscal",
-      label: "Fiscal Balance (% GDP)",
+      label: "Solde budgétaire (% GDP)",
       value: pct(metrics.fiscalBalance),
       delta: lastChange(src, country.code, "fiscal_balance"),
       deltaLabel: "vs période précédente",
@@ -415,7 +415,7 @@ export function getCountryProfile(
     },
     {
       id: "current",
-      label: "Current Account (% GDP)",
+      label: "Solde courant (% du PIB)",
       value: pct(metrics.currentAccount),
       delta: lastChange(src, country.code, "current_account"),
       deltaLabel: "vs période précédente",
@@ -425,7 +425,7 @@ export function getCountryProfile(
     },
     {
       id: "rate",
-      label: "Policy Rate",
+      label: "Taux directeur",
       value: pct(metrics.policyRate),
       delta: lastChange(src, country.code, "policy_rate"),
       deltaLabel: "vs période précédente",
@@ -450,7 +450,7 @@ export function getCountryProfile(
 
   const regimeLines: ProfileLine[] = [
     { label: "Regime", value: `${regime.regime} / ${regime.momentum}` },
-    { label: "Growth Regime", value: growthRegimeLabel(regime) },
+    { label: "Régime de croissance", value: growthRegimeLabel(regime) },
     { label: "Inflation Regime", value: inflationRegimeLabel(regime, inflationTrend) },
     {
       label: "External Position",

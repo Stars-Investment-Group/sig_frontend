@@ -206,14 +206,14 @@ const translations: Record<Language, Record<string, string>> = {
 
     "whatChanged.title": "What Changed vs Previous Update",
 
-    "screener.title": "Country Screener",
+    "screener.title": "Screener pays",
 
     "matrix.title": "Regional Regime Matrix",
     "matrix.subtitle": "Macro signal status by region",
     "matrix.region": "Region",
     "matrix.growth": "Growth Momentum",
     "matrix.inflation": "Inflation Pressure",
-    "matrix.external": "External Balance",
+    "matrix.external": "Balance externe",
     "matrix.policy": "Policy Stance",
     "matrix.overall": "Overall Regime",
 
@@ -245,7 +245,7 @@ const translations: Record<Language, Record<string, string>> = {
     /* Regions */
     "regions.growth": "Growth",
     "regions.inflation": "Inflation",
-    "regions.fiscal": "Fiscal Balance",
+    "regions.fiscal": "Solde budgétaire",
     "regions.risk": "Global Risk",
     "regions.countriesTitle": "Tracked Countries",
     "regions.col.country": "Country",

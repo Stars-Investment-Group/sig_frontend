@@ -19,6 +19,7 @@ import { sourceAttr } from "@/api/useApiData";
 import { getRegime } from "@/data/mockData";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { libelleBloc } from "@/lib/libelles";
 
 /**
  * Indicators — vue multi-pays du catalogue du module 2.
@@ -55,16 +56,6 @@ const REGIME_CLS: Record<string, string> = {
 };
 
 /** Intitule francais de chaque bloc, dans l'ordre de la planche P5. */
-const BLOCK_FR: Record<IndicatorBlock, string> = {
-  Growth: "Croissance",
-  Inflation: "Inflation",
-  External: "Extérieur",
-  Fiscal: "Budget",
-  "Financial Conditions": "Conditions financières",
-  "Policy & Liquidity": "Politique & liquidité",
-  Sentiment: "Climat",
-};
-
 /** Une couleur par bloc, pour la bande de resume et les courbes. */
 const BLOCK_COLOR: Record<IndicatorBlock, string> = {
   Growth: "#22C55E",
@@ -219,7 +210,7 @@ export function IndicatorsPage() {
                   : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
               )}
             >
-              {BLOCK_FR[b]}
+              {libelleBloc(b)}
               <span className="ml-1.5 font-normal opacity-70">
                 {indicatorsByBlock(b).length}
               </span>
@@ -356,7 +347,7 @@ export function IndicatorsPage() {
         </select>
         <p className="ml-auto text-xs text-muted-foreground">
           {rows.length} pays · {indicators.length} indicateur
-          {indicators.length > 1 ? "s" : ""} du bloc {BLOCK_FR[block].toLowerCase()}
+          {indicators.length > 1 ? "s" : ""} du bloc {libelleBloc(block).toLowerCase()}
         </p>
       </div>
 
