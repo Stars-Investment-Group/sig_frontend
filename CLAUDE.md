@@ -217,6 +217,28 @@ position (2022) and education (2021) are stale at source.
 The 31 quarterly UMOA-Titres bulletins (T1 2019 → T3 2026, no gap) are in
 `SIG/Docs/Bulletins`; nothing reads them yet.
 
+**Injected on 2026-11-29** by `scripts/injecte-eden.mjs`: 5 159 rows under
+`provider = "BCEAO-EDEN"`, `dataset = "EDEN"`, 551 per member state plus 751
+for the union aggregate (which carries the exchange rates nobody else does).
+Country codes are **alpha-2** and the aggregate's `country` is **null**, to
+match the 4 991 DBnomics rows already there. Undoing it is one statement:
+`DELETE FROM economic_indicators WHERE provider = 'BCEAO-EDEN'`.
+
+> **The table now holds two answers for 714 (series, period) pairs, and 251
+> of them disagree by more than 0.5 %.** Senegal's 2019 fiscal balance is
+> −1 205.6 under DBnomics and −1 350.6 under EDEN; Benin's 2024 figure moves
+> 18 %. These are **revisions**, not errors: EDEN is the Bank's own portal
+> and DBnomics stopped republishing in 2024. The remaining 66 differences
+> are rounding.
+>
+> Nothing displays this today — the BCEAO page was deleted on 2026-11-21 —
+> so the ambiguity is staged, not live. **Before anything reads
+> `economic_indicators` again, it must prefer `BCEAO-EDEN`**, either by
+> filtering on the provider or by retiring the superseded DBnomics rows.
+> Reading the table without that choice returns whichever row comes first.
+> The injector prints the comparison on every run, including dry runs, so
+> the question cannot be forgotten quietly.
+
 Three consequences worth having in mind before anyone plans this work:
 
 - **EDEN carries monthly and quarterly frequencies** (`J H M T S A`). The 119 series in the database are annual because *DBnomics* only republishes the annual ones — not because the BCEAO only produces those. Going to EDEN is therefore not merely "2025 and 2026": it can also turn an annual series into a monthly one, which is what the pages actually display.
