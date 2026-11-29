@@ -33,6 +33,7 @@ import { WATCHED_COUNTRIES } from "@/data/watchlist";
 import { useAlerts } from "@/data/alerts";
 import { cn } from "@/lib/utils";
 import { useAccessState, useHasAccount, useIsPro } from "@/auth/AuthContext";
+import { useModalAuth } from "@/auth/ModalAuth";
 import { UserMenu } from "@/auth/UserMenu";
 import { accessOf } from "@/auth/access";
 import { usePageAccessAttr } from "@/auth/Gate";
@@ -196,6 +197,7 @@ export default function AppLayout({
   // page ne se decouvre plus au clic.
   const acces = useAccessState();
   const estPro = useIsPro();
+  const { ouvrir: ouvrirConnexion } = useModalAuth();
   const aUnCompte = acces === "granted";
 
   /**
@@ -212,6 +214,33 @@ export default function AppLayout({
     if (acces === "granted" && niveau === "D" && !estPro) return "pro";
     return null;
   };
+
+  /**
+   * Ce qui se passe au clic sur une entree reservee.
+   *
+   * Tant qu'il manque un **compte**, on n'emmene nulle part : la fenetre
+   * de connexion s'ouvre sur la page courante, et la navigation n'a lieu
+   * qu'apres, vers l'entree demandee. Partir d'abord vers `/login` pour
+   * revenir ensuite, c'etait deux rechargements et la perte de l'ecran
+   * qu'on regardait — et c'est exactement ce que faisait la barre
+   * laterale jusqu'au 2026-11-29.
+   *
+   * Quand il ne manque que l'**abonnement**, on navigue normalement : la
+   * page porte l'offre, et ouvrir un formulaire de connexion a quelqu'un
+   * de deja connecte serait le message le plus desorientant possible.
+   *
+   * `preventDefault` suffit a retenir wouter, qui le teste avant de
+   * naviguer. Il ne voit meme pas passer Ctrl+clic ni le clic du milieu,
+   * qu'il ecarte en amont : ces deux-la ouvrent donc `/login` dans un
+   * onglet neuf, ou la page garde tout son sens puisqu'il n'y a rien
+   * derriere a flouter.
+   */
+  const interception =
+    (href: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+      if (marqueur(href) !== "compte") return;
+      e.preventDefault();
+      ouvrirConnexion({ next: href, naviguerApres: true });
+    };
   // Pose `data-page-access` et `data-session` sur le conteneur principal :
   // le tableau du document se verifie alors d'un balayage des seize routes,
   // sans deduire le niveau de ce qui s'affiche.
@@ -307,7 +336,7 @@ export default function AppLayout({
                   {overviewParent.children.map((child) => {
                     const active = isActive(child.href);
                     return (
-                      <Link key={child.name} href={child.href}>
+                      <Link key={child.name} href={child.href} onClick={interception(child.href)}>
                         <span
                           className={cn("nav-link justify-start px-2", active && "active")}
                           aria-current={active ? "page" : undefined}
@@ -343,7 +372,7 @@ export default function AppLayout({
               const Icon = item.icon;
               const active = isActive(item.href);
               return (
-                <Link key={item.name} href={item.href}>
+                <Link key={item.name} href={item.href} onClick={interception(item.href)}>
                   <span
                     className={cn(
                       "nav-link",
@@ -438,6 +467,7 @@ export default function AppLayout({
                 liens, eux, restent — ils menent a la connexion. */}
             <Link
               href="/watchlist"
+              onClick={interception("/watchlist")}
               className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
             >
               <Star className="h-5 w-5" />
@@ -447,6 +477,7 @@ export default function AppLayout({
             </Link>
             <Link
               href="/alerts"
+              onClick={interception("/alerts")}
               aria-label={
                 aUnCompte
                   ? `${unreadAlerts} alertes non lues`

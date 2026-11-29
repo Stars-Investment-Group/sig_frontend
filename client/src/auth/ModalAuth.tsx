@@ -9,7 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
-import { Lock, UserPlus, X } from "lucide-react";
+import { X } from "lucide-react";
 import { FormulaireAuth } from "@/auth/FormulaireAuth";
 import { useAuth } from "@/auth/AuthContext";
 
@@ -57,8 +57,19 @@ import { useAuth } from "@/auth/AuthContext";
  * ========================================================================= */
 
 interface ModalAuthValue {
-  /** Ouvre la fenetre. `next` nomme la page visee, pour l'expliquer. */
-  ouvrir(options?: { next?: string; inscription?: boolean }): void;
+  /**
+   * Ouvre la fenetre. `next` nomme la page visee, pour l'expliquer.
+   *
+   * `naviguerApres` distingue les deux usages, et la distinction compte :
+   * depuis un detail de niveau B on **reste** sur place, puisque le
+   * contenu s'y deverrouille ; depuis une entree de menu on **y va**,
+   * puisque c'est la page qu'on a demandee.
+   */
+  ouvrir(options?: {
+    next?: string;
+    inscription?: boolean;
+    naviguerApres?: boolean;
+  }): void;
   fermer(): void;
   ouverte: boolean;
 }
@@ -71,10 +82,11 @@ const FOCUSABLES =
 
 export function ModalAuthProvider({ children }: { children: React.ReactNode }) {
   const { status } = useAuth();
-  const [location] = useLocation();
+  const [location, naviguer] = useLocation();
   const [etat, setEtat] = useState<{
     next: string;
     inscription: boolean;
+    naviguerApres: boolean;
     declencheur: HTMLElement | null;
   } | null>(null);
 
@@ -82,6 +94,7 @@ export function ModalAuthProvider({ children }: { children: React.ReactNode }) {
     setEtat({
       next: options?.next ?? window.location.pathname + window.location.search,
       inscription: options?.inscription ?? false,
+      naviguerApres: options?.naviguerApres ?? false,
       // L'element a rendre le focus se note **ici**, a l'ouverture, et non
       // dans la fenetre. React applique l'`autoFocus` du champ e-mail
       // pendant la phase de commit, donc avant le premier `useEffect` de la
@@ -121,6 +134,10 @@ export function ModalAuthProvider({ children }: { children: React.ReactNode }) {
           inscription={etat.inscription}
           declencheur={etat.declencheur}
           onFermer={fermer}
+          onReussite={() => {
+            fermer();
+            if (etat.naviguerApres) naviguer(etat.next);
+          }}
         />
       )}
     </ModalAuthContext.Provider>
@@ -140,12 +157,14 @@ function Fenetre({
   inscription,
   declencheur,
   onFermer,
+  onReussite,
 }: {
   next: string;
   inscription: boolean;
   /** L'element qui avait le focus a l'ouverture, note par le fournisseur. */
   declencheur: HTMLElement | null;
   onFermer: () => void;
+  onReussite: () => void;
 }) {
   const panneau = useRef<HTMLDivElement>(null);
 
@@ -219,11 +238,17 @@ function Fenetre({
       className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6"
       data-modal="auth"
     >
-      {/* Le verre : un flou sur ce qu'il y a derriere, plus un voile. Le
-          flou seul ne garantit pas le contraste au-dessus d'un graphique
-          clair — c'est le voile qui le fait. */}
+      {/* Le voile.
+          Premiere version : `backdrop-blur-md` (12 px) et 70 % d'opacite.
+          Vu a l'ecran, c'etait de la bouillie — la page derriere n'etait
+          plus reconnaissable, et une fenetre posee sur une purée ne donne
+          pas l'impression de flotter, juste celle d'un ecran casse.
+          Quatre pixels suffisent a reculer le fond ; l'assombrissement
+          leger fait le reste du travail de contraste, et l'on continue de
+          reconnaitre la page sur laquelle on est — ce qui est tout
+          l'interet d'une fenetre plutot que d'une page. */}
       <div
-        className="absolute inset-0 bg-background/70 backdrop-blur-md motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
+        className="absolute inset-0 bg-foreground/15 backdrop-blur-[4px] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200 dark:bg-background/60"
         onClick={onFermer}
         aria-hidden="true"
       />
@@ -233,37 +258,31 @@ function Fenetre({
         role="dialog"
         aria-modal="true"
         aria-labelledby="titre-auth"
-        className="relative w-full max-w-md overflow-y-auto rounded-2xl border border-border/60 bg-card/85 p-6 shadow-2xl backdrop-blur-xl sm:p-8 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-200"
+        className="relative w-full max-w-[25rem] overflow-y-auto rounded-2xl border border-border/70 bg-card p-7 shadow-[0_24px_60px_-15px_rgb(0_0_0/0.25)] sm:p-9 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-150"
         style={{ maxHeight: "calc(100dvh - 2rem)" }}
       >
         <button
           type="button"
           onClick={onFermer}
           aria-label="Fermer"
-          className="absolute right-3 top-3 rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+          className="absolute right-3.5 top-3.5 rounded-full p-1.5 text-muted-foreground/70 transition hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <div className="flex items-center gap-3 pr-8">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
-            {inscription ? (
-              <UserPlus className="h-5 w-5 text-primary" />
-            ) : (
-              <Lock className="h-5 w-5 text-primary" />
-            )}
-          </div>
-          <div className="min-w-0">
-            <h2
-              id="titre-auth"
-              className="text-lg font-bold text-foreground"
-            >
-              {inscription ? "Créer un compte" : "Connexion"}
-            </h2>
-            <p className="truncate text-xs text-muted-foreground">
-              SIG Global Macro Tracker
-            </p>
-          </div>
+        {/* En-tete depouille : la pastille ronde de la premiere version
+            ajoutait du poids sans rien dire — le titre suffit a annoncer
+            ce qu'on fait, et le sous-titre a dire ou l'on est. */}
+        <div className="pr-6">
+          <h2
+            id="titre-auth"
+            className="text-[1.375rem] font-semibold leading-tight tracking-[-0.01em] text-foreground"
+          >
+            {inscription ? "Créer un compte" : "Connexion"}
+          </h2>
+          <p className="mt-1 text-[0.8125rem] text-muted-foreground">
+            SIG Global Macro Tracker
+          </p>
         </div>
 
         {/* En modale, reussir ne navigue pas : la page est deja derriere,
@@ -271,7 +290,7 @@ function Fenetre({
         <FormulaireAuth
           next={next}
           inscriptionParDefaut={inscription}
-          onReussite={onFermer}
+          onReussite={onReussite}
           focusAuto
           enModale
         />

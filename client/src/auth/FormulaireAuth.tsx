@@ -172,7 +172,7 @@ export function FormulaireAuth({
     <>
       {/* Pourquoi l'utilisateur est ici, quand il vient d'une page fermee. */}
       {cible && next !== "/" && (
-        <p className="mt-4 rounded-lg bg-muted/70 px-3 py-2 text-sm text-muted-foreground">
+        <p className="mt-5 border-l-2 border-primary/40 pl-3 text-[0.8125rem] leading-relaxed text-muted-foreground">
           {phraseDAcces(cible.label, cible.level, enModale)}
         </p>
       )}
@@ -189,7 +189,7 @@ export function FormulaireAuth({
         </div>
       )}
 
-      <form onSubmit={soumettre} className="mt-5 space-y-4">
+      <form onSubmit={soumettre} className="mt-6 space-y-4">
         <Champ
           id="email"
           label="Adresse email"
@@ -275,7 +275,7 @@ export function FormulaireAuth({
         <button
           type="submit"
           disabled={!pretAEnvoyer}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {envoi ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -286,7 +286,7 @@ export function FormulaireAuth({
         </button>
       </form>
 
-      <p className="mt-5 text-center text-sm text-muted-foreground">
+      <p className="mt-6 text-center text-[0.8125rem] text-muted-foreground">
         {inscription ? "Vous avez déjà un compte ?" : "Pas encore de compte ?"}{" "}
         <button
           type="button"
@@ -330,13 +330,11 @@ function Champ({
     <div>
       <label
         htmlFor={id}
-        className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+        className="mb-1.5 block text-[0.8125rem] font-medium text-foreground/80"
       >
         {label}
         {optionnel && (
-          <span className="ml-1 font-normal normal-case tracking-normal">
-            (facultatif)
-          </span>
+          <span className="ml-1 font-normal text-muted-foreground">(facultatif)</span>
         )}
       </label>
       <input
@@ -348,7 +346,7 @@ function Champ({
         // eslint-disable-next-line jsx-a11y/no-autofocus -- cible d'une modale
         autoFocus={focusAuto}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-lg border border-border bg-background/70 px-3 py-2 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30"
+        className="w-full rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm text-foreground outline-none transition placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-primary/25"
       />
     </div>
   );
