@@ -252,6 +252,36 @@ Four things the format imposes, each found by running it, not by reading:
 > entities per bulletin and no duplicate key** on every run, because this is
 > the kind of fault whose totals still look plausible.
 
+**Injected on 2026-11-29** by `scripts/injecte-eurobonds.mjs`: the 22
+Eurobonds of 2026-Q3 into `sovereign_yields` — 11 Ivorian, 6 Beninese, 5
+Senegalese, each with a **quarterly** change in bps (the bulletins are
+quarterly; treating that cadence as weekly would inflate every move
+tenfold). Only `XS` ISINs go in: the bulletins also list domestic regional
+paper under `CI0000…`, `TG0000…`, which is not Eurobond.
+
+Only the **latest quarter** is injected. `/markets/yields` returns the table
+unfiltered, so the 309 quotations over 14 quarters would render as a 309-row
+list on a block designed for five. The history waits in the JSON.
+
+The table has neither a unique key nor a `source` column, so the injector
+makes itself idempotent by deleting **its own** rows first — recognised by
+the `XS` ISIN written into `instrument_name` — and touches nothing else.
+
+> **Senegal's eurobonds are in distress, and the figures are real.** The
+> March-2028 note (`XS1790104530`) yields **62.5 %**, and a 62 % sovereign
+> yield looks exactly like a parsing error. It is not: the series runs
+> 10.1 → 21.1 → 33.9 → 76.1 → 62.5 % across six quarters, and the whole
+> curve is internally coherent — Côte d'Ivoire and Benin sit at 5.4–8.1 %
+> while Senegal rises from 13.9 % to 62.5 % as maturity shortens, the shape
+> a distressed curve actually takes. Verified against the raw PDF cell
+> before accepting it. Anything reading this table must not clamp or reject
+> such values as outliers: they are the signal.
+
+The five fabricated rows from `seed-neon` are still there, and one of them
+now contradicts the measured data: `CIV — Eurobond Côte d'Ivoire 2032` at
+**6.30 %**, beside a real `CIGV 4.8750 30-Jan-2032` at **5.84 %**. It should
+go; it was left in place because deleting is not injecting.
+
 **Injected on 2026-11-29** by `scripts/injecte-eden.mjs`: 5 159 rows under
 `provider = "BCEAO-EDEN"`, `dataset = "EDEN"`, 551 per member state plus 751
 for the union aggregate (which carries the exchange rates nobody else does).
