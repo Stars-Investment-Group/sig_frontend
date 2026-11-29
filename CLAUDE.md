@@ -323,6 +323,7 @@ generated fallback as its floor.
 | `InflationUemoaCard` | Indicateurs | EDEN, 92 months × 9 entities | `?provider=BCEAO-EDEN` |
 | `TauxUmoaCard` | Tracker de Politique | EDEN rates, 1 152 rows | `?dataset=EDEN-TAUX` |
 | `FinancesUemoaCard` | Indicateurs | bulletins, 2014–2024 × 9 | `?provider=UMOA-TITRES&dataset=BULLETIN` |
+| `PrixUemoaCard` | Indicateurs | EDEN sub-indices, 2 484 rows | `?dataset=EDEN-PRIX` |
 
 Two rules this pattern follows, and they are why it is safe:
 
@@ -347,6 +348,35 @@ print 2025 and 2026 with an asterisk; those projections live under
 `BULLETIN-PROJ` because the table has no `isForecast` column. Asking for the
 measured dataset is what makes it impossible for a forecast to enter the
 history, and the card's own header proves it: `Solde 2024`, never 2026.
+
+**`PrixUemoaCard` is the one block whose data is not yet in the database.**
+Its injection — 2 484 rows under `dataset = "EDEN-PRIX"` — was refused by the
+tool's guard and has not been run. Everything else is in place, so the card
+serves its generated fallback and says `mock`, which is accurate. One command
+away: `node scripts/injecte-eden.mjs <prix-uemoa.json> --dataset=EDEN-PRIX
+--ecrire`.
+
+**`injecte-eden.mjs` now takes `--dataset=`** rather than hard-coding `EDEN`.
+Any EDEN set outside the cadrage has the same file shape; only its
+compartment in the table differs, so a third near-identical injector was not
+worth writing. The default stays `EDEN`, so earlier invocations are unchanged.
+
+**The decomposition reads two datasets and duplicates neither.** The headline
+rate stays in `EDEN`, read by `api/bceao.ts`; only core, food and energy go in
+`EDEN-PRIX`. Writing the headline a second time would put two answers for one
+series at one month into the table, and the screen would pick one at random —
+the trap the DBnomics/EDEN cross-check exposed. React Query already holds the
+headline request from the card above, so the gap column costs no round trip.
+And the card's `data-source` is that of its **weakest link**: if either set
+falls back, it reports `mock`. Claiming `api` because half the figures came
+from the API would be worse than saying nothing.
+
+> **The gap is the point of that card, not decoration.** Mali in August 2026
+> reads 3.3 % headline against 1.3 % core — a food and energy shock, which
+> resolves by itself. Burkina reads 3.0 % against 3.0 % — inflation that has
+> settled in, which will not. The two call for opposite decisions, and the
+> headline alone cannot tell them apart. Guinea-Bissau is the mirror case:
+> −0.5 % headline with +0.7 % core, deflation driven entirely by food.
 
 Verified in the browser 2026-11-29 for each block: `api` against the stub,
 `mock` on the offline production bundle with zero requests, same figures.

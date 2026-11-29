@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { libelleBloc } from "@/lib/libelles";
 import { InflationUemoaCard } from "@/components/dashboard/InflationUemoaCard";
 import { FinancesUemoaCard } from "@/components/dashboard/FinancesUemoaCard";
+import { PrixUemoaCard } from "@/components/dashboard/PrixUemoaCard";
 
 /**
  * Indicators — vue multi-pays du catalogue du module 2.
@@ -202,6 +203,7 @@ export function IndicatorsPage() {
            plus bas aurait laisse croire que les chiffres du dessus le
            sont aussi. ===== */}
       <InflationUemoaCard />
+      <PrixUemoaCard />
       <FinancesUemoaCard />
 
       {/* ===== Blocs ===== */}

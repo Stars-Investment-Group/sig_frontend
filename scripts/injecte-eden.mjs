@@ -34,7 +34,18 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
 const PROVIDER = "BCEAO-EDEN";
-const DATASET = "EDEN";
+
+/**
+ * Le `dataset` est parametrable, et c'est ce qui evite un injecteur de plus.
+ * Les sous-indices de prix, les taux ou tout autre jeu EDEN hors cadrage ont
+ * exactement la meme forme de fichier ; seul leur cloisonnement en base
+ * change. Un dataset par jeu garde les requetes des cartes independantes :
+ * `?provider=BCEAO-EDEN` seul rend deja 825 Ko.
+ *
+ *   --dataset=EDEN-PRIX
+ */
+const DATASET = (process.argv.find((a) => a.startsWith("--dataset=")) ?? "")
+  .split("=")[1] || "EDEN";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
