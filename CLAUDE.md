@@ -215,7 +215,42 @@ bonus below, not part of the 15. Foreign direct investment (2021), external
 position (2022) and education (2021) are stale at source.
 
 The 31 quarterly UMOA-Titres bulletins (T1 2019 → T3 2026, no gap) are in
-`SIG/Docs/Bulletins`; nothing reads them yet.
+`SIG/Docs/Bulletins`, and `scripts/lire-bulletins.py` reads them with
+PyMuPDF: **309 Eurobond quotations** (56 distinct ISIN, every one with a
+yield to maturity) and **7 364 macro observations** over the 8 states plus
+the union, 2014 → 2026-Q2.
+
+**They settle the DBnomics/EDEN disagreement.** On the 2024 fiscal balance
+the bulletins agree with EDEN to the decimal for all eight states — Benin
+−392.4, Côte d'Ivoire −2 093.7, Senegal −2 668.9 — and differ from DBnomics
+on each. Two independent sources against one: the EDEN revisions are the
+right figures.
+
+Four things the format imposes, each found by running it, not by reading:
+
+- **Charts masquerade as tables.** A bar chart decomposes into 28 columns of
+  `6,` and `5`. They are rejected on their *header*, not their shape.
+- **Numbers are written differently from EDEN** — space for thousands, comma
+  for decimals (`1 387,7`). A reader written for the CSVs would read 1.
+- **A `2025*` column is a projection.** Stripping the asterisk before
+  matching is what makes it parse at all: without that, the whole column was
+  dropped silently. 1 086 projections are now kept and *flagged*, never
+  mixed into the history.
+- **The Eurobond rows are offset from their header.** The issuer falls in
+  column 0 or 1 depending on the row, so the yield sits at index 9 where the
+  header says 10 — reading by header index returned a yield on one row in
+  five. The parser anchors on the ISIN, found by pattern, and then reads the
+  cells by what they *are*: a currency is a word, an amount exceeds a
+  million, a yield is a small decimal after them.
+
+> **The table of contents lists all eight states**, and reading it as a
+> section heading set the country to Benin from page 2 — so the *union's*
+> summary page, three pages later, was filed under Benin. Eight bulletins out
+> of 31 ended up with no `UMOA` rows at all and Benin carrying two values for
+> every figure: 205 duplicate keys, no error. Country detection now skips the
+> contents page and only looks at the top of a page. The reader asserts **9
+> entities per bulletin and no duplicate key** on every run, because this is
+> the kind of fault whose totals still look plausible.
 
 **Injected on 2026-11-29** by `scripts/injecte-eden.mjs`: 5 159 rows under
 `provider = "BCEAO-EDEN"`, `dataset = "EDEN"`, 551 per member state plus 751
@@ -238,6 +273,15 @@ match the 4 991 DBnomics rows already there. Undoing it is one statement:
 > Reading the table without that choice returns whichever row comes first.
 > The injector prints the comparison on every run, including dry runs, so
 > the question cannot be forgotten quietly.
+>
+> **Decided on 2026-11-29: filter, do not delete.** Whatever reads this table
+> reduces to one row per `(seriesCode, period)` and keeps `BCEAO-EDEN` when
+> both providers answer — the same shape as `toObservations` reducing
+> vintages. The DBnomics rows stay as the record of what was published
+> before the revisions, and nothing is destroyed in a database another team
+> shares. The reducer is deliberately **not written yet**: nothing reads
+> `economic_indicators` today, and an unused module is the dead code this
+> repo keeps out. It belongs in the adapter that rewires this table.
 
 Three consequences worth having in mind before anyone plans this work:
 
