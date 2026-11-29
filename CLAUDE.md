@@ -209,10 +209,32 @@ Three things the format imposes, each verified across the 26 files:
   stack rows silently. The reader keeps one per (series, period) and reports
   any case where the two files *disagree* — there were none.
 
-Three EDEN files came back **empty**: capital markets at daily, weekly and
-quarterly frequency. Those were the BRVM and policy-rate series listed as a
-bonus below, not part of the 15. Foreign direct investment (2021), external
-position (2022) and education (2021) are stale at source.
+**Correction, 2026-11-29: only one EDEN export is empty**, the quarterly
+capital-markets one. The claim that three were — daily, weekly and quarterly
+— was wrong, and it hid real data for two weeks. `lire-eden.py` filters to
+the 22 cadrage codes by default, so these files' content was discarded
+rather than absent, and their size alone disproves the claim (1.1 MB for the
+daily one). Measured:
+
+- `EDEN_SF3_Marches_capitaux_H_2024-2026.csv` — **22 weekly series, 137
+  weeks** (Hebd1-2024 → Hebd34-2026): the UMOA repo rate, the 1-day, 1-week,
+  1-month and 3-month interbank rates, auction minimum/maximum/marginal and
+  weighted-average rates, liquidity injections and refinancing outstandings.
+  This is the Policy Tracker's real data, and that page currently derives its
+  figures from the fixtures.
+- `EDEN_SF3_Marches_capitaux_J_2024-2026.csv` — **20 daily series**, ~700 to
+  1 016 points each, 2024-01 → 2026-10. Ten exchange rates (USD, GBP, JPY,
+  CHF, CAD, SDR, naira, cedi, dalasi, Guinean franc) and seven **foreign
+  policy rates**: BEAC repo and auction, ECB repo, marginal and deposit,
+  Japan's discount rate, and the **US Fed Funds target**. `/markets` shows
+  fabricated US, German, Japanese and Italian yields today; four of those
+  central banks' actual rates are in this file.
+- `EDEN_SF3_Marches_capitaux_T_2019-2026.csv` — genuinely empty, 0 series
+  with any value. Empty at source.
+
+Neither the weekly nor the daily file is read yet: `lire-eden.py --tout`
+reaches them, but nothing maps them onto the pages. Foreign direct investment
+(2021), external position (2022) and education (2021) are stale at source.
 
 The 31 quarterly UMOA-Titres bulletins (T1 2019 → T3 2026, no gap) are in
 `SIG/Docs/Bulletins`, and `scripts/lire-bulletins.py` reads them with
