@@ -277,10 +277,18 @@ the `XS` ISIN written into `instrument_name` — and touches nothing else.
 > before accepting it. Anything reading this table must not clamp or reject
 > such values as outliers: they are the signal.
 
-The five fabricated rows from `seed-neon` are still there, and one of them
-now contradicts the measured data: `CIV — Eurobond Côte d'Ivoire 2032` at
-**6.30 %**, beside a real `CIGV 4.8750 30-Jan-2032` at **5.84 %**. It should
-go; it was left in place because deleting is not injecting.
+`sovereign_yields` now holds **26 rows: 22 measured, 4 fabricated**. The
+fabricated `CIV — Eurobond Côte d'Ivoire 2032` at 6.30 % was **deleted on
+2026-11-29**, on explicit instruction: it sat beside the real
+`CIGV 4.8750 30-Jan-2032` at 5.84 % and contradicted it. The row was matched
+on its exact name, never on a `contains` that would have swept the eleven
+genuine Ivorian lines with it, and the count was checked before and after.
+`npm run seed:neon` puts it back, so this is not irreversible — but it would
+reintroduce a figure the data now disproves.
+
+The four survivors are the US, German, Japanese and Italian 10-year yields.
+No source of ours covers them, they are labelled as mock on screen, and they
+carry no ISIN — which is also how the injector tells them from its own rows.
 
 **Injected on 2026-11-29** by `scripts/injecte-eden.mjs`: 5 159 rows under
 `provider = "BCEAO-EDEN"`, `dataset = "EDEN"`, 551 per member state plus 751
