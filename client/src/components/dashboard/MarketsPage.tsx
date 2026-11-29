@@ -15,6 +15,7 @@ import {
   useSovereignYields,
 } from "@/api/markets";
 import { sourceAttr } from "@/api/useApiData";
+import { CourbeTauxCard } from "@/components/dashboard/CourbeTauxCard";
 
 /* =========================================================================
  * Markets — Synthèse des conditions de marché & liquidité.
@@ -165,11 +166,18 @@ export function MarketsPage() {
         </div>
       </Card>
 
+      {/* ===== La courbe UMOA-Titres — les seules donnees mesurees de la page.
+           Elle vient avant les rendements de reference, et pas apres : c'est
+           le marche de notre zone, et c'est le seul bloc ou les chiffres sont
+           reels. Le bloc suivant porte cinq rendements mondiaux ecrits a la
+           main, qui n'ont aucun rapport avec cette courbe. ===== */}
+      <CourbeTauxCard />
+
       {/* ===== Obligations + funding ===== */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <SectionCard
-          title="Taux souverains"
-          subtitle="Rendements de référence et spread ivoirien"
+          title="Taux souverains de référence"
+          subtitle="Rendements mondiaux et spread ivoirien — données de maquette"
           className="lg:col-span-2"
         >
           <table className="w-full text-sm">
