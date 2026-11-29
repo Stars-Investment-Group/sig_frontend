@@ -310,6 +310,75 @@ what those rows hold. Undo is one statement:
 The table now holds **13 824 measured observations**: 4 991 DBnomics, 5 159
 EDEN annual and monthly, 1 152 EDEN rates, 2 522 UMOA-Titres bulletins.
 
+#### What the measured sources could actually fill — 14 of 24, measured 2026-11-29
+
+`scripts/couverture-uemoa.py` answers this by counting, not by estimating: for
+each of the 24 catalogue indicators it resolves a declared mapping against the
+real files and reports coverage, period range and the derivation needed. It
+writes nothing.
+
+| nature | n | indicators |
+|---|---|---|
+| **direct** — same quantity, same unit | 9 | `real_gdp_growth`, `cpi_inflation`, `core_inflation`, `food_prices`, `energy_prices`, `industrial_production`, `current_account`, `fiscal_balance`, `money_supply` |
+| **derived** — a level, needs a calculation | 4 | `export_growth`, `public_debt`, `credit_growth`, `retail_sales` |
+| **union-wide** | 1 | `policy_rate` — one rate for the eight states, which is correct: the Union has a single monetary policy |
+| **labelled substitute** | 1 | `pmi_composite` → `SR3152M0BP` business-climate index |
+| **absent** | 9 | `building_permits`, `unemployment_rate`, `employment_growth`, `capacity_utilisation`, `export_orders`, `fx_reserves`, `terms_of_trade`, `npl_ratio`, `consumer_confidence` |
+
+**Half of what fills the gaps was outside the cadrage**, so no JSON held it and
+`lire-eden.py` discarded it. Three of them were declared absent here before
+the sector listings were actually read:
+
+- `core_inflation` → `SR3145M0BP`, "Évolution annuelle de l'indice des prix
+  hors produits frais et énergie". That *is* the definition of core inflation.
+  8 entities, 92 months, 2019-01 → 2026-08.
+- `energy_prices` → `SR3144M0BP`, `food_prices` → `SR3060M0BP`
+  ("inflation en glissement annuel de la fonction alimentation"). Same shape.
+- `retail_sales` → `SR2246M0AP`, BCEAO retail **turnover** index, 2023-01 →
+  2026-08. Usable derived, with a caveat that must reach the label: turnover
+  is not volume, so in an inflationary period its growth overstates the real
+  thing.
+
+**Two mappings refused on purpose**, because a plausible match is not a match:
+
+- **`fx_reserves` is not "actifs extérieurs nets".** That is a stock in CFA
+  francs; `fx_reserves` is measured in months of imports. Two quantities, two
+  units — filling one with the other would print billions under a label
+  reading months.
+- **`SR3152M0BP` is not a PMI.** Different construction, different scale, not
+  centred on 50. It is the same family — a sentiment index — so it is usable,
+  but only if the label changes. Showing it as "PMI composite" would be false
+  and nobody would notice.
+
+> **Period headers in the raw exports are French abbreviations**, `JAN2019`,
+> not ISO. Keeping them does not stop a count, but it sorts `AOU2019` before
+> `JAN2019` — and the period range printed becomes an alphabetical order
+> presented as a chronology. This script's first run did exactly that
+> ("AUG2019 → SEP2025" for a series actually running 2019-01 → 2026-08).
+> `periode_iso` normalises them.
+
+**Three consequences before anyone acts on this**, and none of them is a
+plumbing detail:
+
+1. **The pages read `macro_data`; the measured data is in
+   `economic_indicators`.** 13 824 real observations sit in a table no page
+   consumes, while every page reads ~15 000 rows carrying
+   `source = 'SIG-MOCK'`. That is the gap, and it is structural rather than a
+   matter of coverage.
+2. **Writing real values into `macro_data` breaks the falsifiable test this
+   repo relies on.** The rule stated under *Backend integration* — "a wired
+   block must show the same figures as the static one, to the character; if a
+   number moves, the plumbing is wrong" — works precisely because the database
+   was seeded from the fixtures. Putting measured figures in makes numbers move
+   on purpose, and removes the only regression check the project has. A
+   replacement check has to exist first.
+3. **The regimes and the ratings were computed from the fabricated series.**
+   `macro_regimes` and `country_ratings` are consistent with the SIG-MOCK
+   observations. Swap the observations for 8 countries without recomputing
+   them and a country's regime will read "expansion" above a growth figure of
+   −2 %. The two have to move together, which makes this a product decision
+   and not a data load.
+
 The 31 quarterly UMOA-Titres bulletins (T1 2019 → T3 2026, no gap) are in
 `SIG/Docs/Bulletins`, and `scripts/lire-bulletins.py` reads them with
 PyMuPDF: **309 Eurobond quotations** (56 distinct ISIN, every one with a
