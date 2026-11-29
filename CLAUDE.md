@@ -347,6 +347,69 @@ measured block** of the product, after the UMOA-Titres curve on Marchés.
 > offline production bundle with zero requests. Any new wrapper component
 > between a hook and the DOM has to be checked for this.
 
+#### The bulletins' macro observations — 461 injected of 7 364 read, 2026-11-29
+
+`scripts/injecte-bulletins.mjs` writes them under `provider = "UMOA-TITRES"`.
+Two findings changed what "inject the 7 364" means, and both came from
+running the checks rather than from reading the data.
+
+**7 364 rows are 2 090 facts.** Every quarterly bulletin reprints the whole
+history, so the Union's 2018 expenditure appears in sixteen consecutive
+bulletins. Only 2 090 `(country, indicator, frequency, period)` keys are
+distinct; **690 are published more than once and 429 disagree between
+bulletins** — those are revisions. Since the table's unique key is
+`(provider, dataset, seriesCode, period)`, writing the 7 364 as-is would be
+5 274 silent collisions where the last writer wins, leaving whichever
+bulletin happened to be read last. The injector reduces to the **most recent
+bulletin**, the same shape as `toObservations` reducing vintages, and prints
+the revision count on every run. The revision history stays in the JSON
+until the vintage columns exist.
+
+**The EDEN cross-check refused the monthly block, and that is why it exists.**
+Two quantities overlap with EDEN, from genuinely independent sources — a
+BCEAO portal against the debt agency's PDFs:
+
+| block | check | result |
+|---|---|---|
+| annual (TOFE) | `recettes − dépenses = solde` | **111 / 111** |
+| annual | `solde / PIB nominal = solde % PIB` (GDP from EDEN) | **63 / 63** |
+| annual | `solde` vs EDEN `FP1043A0AP` | 48 / 54, all 6 gaps in 2019–2020 |
+| monthly | `inflation` vs EDEN `SR3072M0BP` | 291 / 410 — **refused** |
+
+The annual block passes three independent ways. Its 2019–2020 gaps are a
+**vintage effect**, not a parse error: the bulletins stopped reprinting those
+years while EDEN kept revising them. Senegal's 2019 balance reads −537.2 as
+last published and −1 350.6 at EDEN — a 2.5× upward revision, which is the
+concealed-deficit restatement, and the bulletin figure is the correct record
+of *what was published at the time*. The injector reports the most recent
+period in disagreement against the most recent compared, because a gap on a
+recent period would mean something else entirely.
+
+The monthly block (inflation, money supply, industrial production — 1 629
+observations) is **held, not injected**. Of 119 inflation discrepancies, 67
+are rounding, but **22 carry the value of a different month** and 30 are
+unexplained with a real gap: the period attribution is wrong in some
+bulletins. Worse, money supply and industrial production come from the same
+table with **no independent source to check them against**, so the same
+drift would be invisible there. They also add almost nothing — EDEN already
+publishes monthly inflation over 92 months, better and without PDF parsing.
+`--tout` injects them anyway; the default does not.
+
+**Projections go to their own dataset.** The table has no `isForecast`
+column, so a bulletin's starred current-year figure would read as a measured
+fact. 389 measured land under `dataset = "BULLETIN"` and 72 projections under
+`"BULLETIN-PROJ"`. After reduction a key is one or the other, never both —
+245 projections were already superseded by a later bulletin's actual, and the
+reduction handles that by itself.
+
+**What the bulletins uniquely add**: `recettes_et_dons`, `depenses` and the
+balance as a share of GDP exist in no other source in this database. EDEN
+carries only the balance in FCFA. The table now holds **10 611 measured
+observations**: 4 991 DBnomics, 5 159 EDEN, 461 bulletins. Undo is one
+statement: `DELETE FROM economic_indicators WHERE provider = 'UMOA-TITRES'`.
+Re-running the injector is idempotent — verified, 461 skipped on a second
+pass.
+
 Three consequences worth having in mind before anyone plans this work:
 
 - **EDEN carries monthly and quarterly frequencies** (`J H M T S A`). The 119 series in the database are annual because *DBnomics* only republishes the annual ones — not because the BCEAO only produces those. Going to EDEN is therefore not merely "2025 and 2026": it can also turn an annual series into a monthly one, which is what the pages actually display.
