@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -10,7 +10,18 @@ import { cn } from "@/lib/utils";
  * dans les six onglets.
  */
 
-interface SectionCardProps {
+/**
+ * `title` est un `ReactNode` ici alors que le DOM n'accepte qu'une chaine,
+ * d'ou l'`Omit`. Tout le reste des attributs HTML est **transmis** au
+ * `<section>`, et ce n'est pas une commodite.
+ *
+ * Sans ce transfert, un `{...sourceAttr(fromApi)}` passe a une `SectionCard`
+ * etait silencieusement perdu : une carte branchee sur l'API et la meme
+ * carte sur son repli rendaient un DOM identique, donc la provenance
+ * n'etait plus verifiable — precisement la panne que `data-source` existe
+ * pour rendre impossible. Constate le 2026-11-29 sur la carte d'inflation.
+ */
+interface SectionCardProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
   title?: ReactNode;
   subtitle?: ReactNode;
   /** Contenu aligne a droite du titre : selecteur, bouton, legende... */
@@ -31,9 +42,10 @@ export function SectionCard({
   children,
   className,
   bare = false,
+  ...reste
 }: SectionCardProps) {
   return (
-    <section className={cn(bare ? "" : "card-surface p-5", className)}>
+    <section {...reste} className={cn(bare ? "" : "card-surface p-5", className)}>
       {(title || action) && (
         <header className="mb-3 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">

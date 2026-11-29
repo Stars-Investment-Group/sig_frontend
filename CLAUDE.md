@@ -304,22 +304,48 @@ match the 4 991 DBnomics rows already there. Undoing it is one statement:
 > and DBnomics stopped republishing in 2024. The remaining 66 differences
 > are rounding.
 >
-> Nothing displays this today — the BCEAO page was deleted on 2026-11-21 —
-> so the ambiguity is staged, not live. **Before anything reads
-> `economic_indicators` again, it must prefer `BCEAO-EDEN`**, either by
-> filtering on the provider or by retiring the superseded DBnomics rows.
-> Reading the table without that choice returns whichever row comes first.
-> The injector prints the comparison on every run, including dry runs, so
-> the question cannot be forgotten quietly.
->
-> **Decided on 2026-11-29: filter, do not delete.** Whatever reads this table
-> reduces to one row per `(seriesCode, period)` and keeps `BCEAO-EDEN` when
-> both providers answer — the same shape as `toObservations` reducing
-> vintages. The DBnomics rows stay as the record of what was published
-> before the revisions, and nothing is destroyed in a database another team
-> shares. The reducer is deliberately **not written yet**: nothing reads
-> `economic_indicators` today, and an unused module is the dead code this
-> repo keeps out. It belongs in the adapter that rewires this table.
+> **Decided on 2026-11-29: filter, do not delete.** The DBnomics rows stay
+> as the record of what was published before the revisions, and nothing is
+> destroyed in a database another team shares. The injector prints the
+> comparison on every run, including dry runs, so the question cannot be
+> forgotten quietly.
+
+#### The table is read again since 2026-11-29 — and the choice is made at the request
+
+`client/src/api/bceao.ts` reads these observations, and
+`InflationUemoaCard` shows the year-on-year inflation of the eight states
+plus the union on `/indicators`, above the mock blocks. It is the **second
+measured block** of the product, after the UMOA-Titres curve on Marchés.
+
+- **The provider precedence is applied server-side, not reduced client-side.**
+  `/uemoa/indicators` accepts `provider`, so the hook asks for
+  `?provider=BCEAO-EDEN` and the 4 991 superseded DBnomics rows never travel.
+  No reducer was written: not needing the data is better than filtering it.
+- **One request, 825 kB, deliberately.** The route filters on strict equality
+  and the country lives in the *prefix* of `seriesCode`, so no query returns
+  one indicator for the nine entities. Nine round trips at 0.5–0.8 s from
+  West Africa lose to one that brings the whole EDEN set, which React Query
+  then keeps. A `seriesCode` list filter backend-side would make this
+  unnecessary; it is asked for.
+- **The fallback is generated, not transcribed.** `scripts/eden-vers-fixture.py`
+  writes `client/src/data/inflationUemoa.ts` (9 entities × 24 months, 3.1 kB)
+  from the same `eden.json` the injector used. Copying measured figures by
+  hand would make it a mockup fixture, wrong at the first typo.
+- **Length 0 is an absence.** `useApiData` hands back `[]` with
+  `fromApi: true`, which would empty the card in silence; the hook returns
+  its fallback instead. Same for a payload where no `seriesCode` matches.
+
+> **`SectionCard` was silently swallowing `data-source`.** Its props were an
+> exhaustive list and it spread nothing onto its `<section>`, so
+> `{...sourceAttr(fromApi)}` — valid TypeScript, since TS does not
+> excess-check JSX spreads — vanished at render. A card reading the API and
+> the same card on its fallback produced an **identical DOM**: exactly the
+> failure `data-source` exists to make impossible, and it was invisible to
+> the typecheck and to the eye. `SectionCard` now extends
+> `Omit<HTMLAttributes<HTMLElement>, "title">` and forwards the rest.
+> Verified in the browser 2026-11-29: `api` against the stub, `mock` on the
+> offline production bundle with zero requests. Any new wrapper component
+> between a hook and the DOM has to be checked for this.
 
 Three consequences worth having in mind before anyone plans this work:
 

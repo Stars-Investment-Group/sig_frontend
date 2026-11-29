@@ -20,6 +20,7 @@ import { getRegime } from "@/data/mockData";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { libelleBloc } from "@/lib/libelles";
+import { InflationUemoaCard } from "@/components/dashboard/InflationUemoaCard";
 
 /**
  * Indicators — vue multi-pays du catalogue du module 2.
@@ -193,6 +194,13 @@ export function IndicatorsPage() {
           Catalogue du module 2 · 24 indicateurs
         </Badge>
       </div>
+
+      {/* ===== L'inflation reelle de l'UEMOA, en tete de page.
+           Elle vient avant la matrice, et c'est voulu : tout ce qui suit
+           est une fixture de maquette, elle seule est mesuree. La mettre
+           plus bas aurait laisse croire que les chiffres du dessus le
+           sont aussi. ===== */}
+      <InflationUemoaCard />
 
       {/* ===== Blocs ===== */}
       <nav className="flex flex-wrap gap-1.5" aria-label="Familles d'indicateurs">
