@@ -347,68 +347,109 @@ measured block** of the product, after the UMOA-Titres curve on Marchés.
 > offline production bundle with zero requests. Any new wrapper component
 > between a hook and the DOM has to be checked for this.
 
-#### The bulletins' macro observations — 461 injected of 7 364 read, 2026-11-29
+#### The bulletins' macro observations — 2 522 injected, 2026-11-29
 
-`scripts/injecte-bulletins.mjs` writes them under `provider = "UMOA-TITRES"`.
-Two findings changed what "inject the 7 364" means, and both came from
-running the checks rather than from reading the data.
+`scripts/injecte-bulletins.mjs` writes them under `provider = "UMOA-TITRES"`,
+and `scripts/lire-bulletins.py` reads 7 979 observations from the 31 PDFs.
+Three things had to be understood first, and two of them only surfaced by
+running checks rather than by reading the data.
 
-**7 364 rows are 2 090 facts.** Every quarterly bulletin reprints the whole
+**7 979 rows are 2 522 facts.** Every quarterly bulletin reprints the whole
 history, so the Union's 2018 expenditure appears in sixteen consecutive
-bulletins. Only 2 090 `(country, indicator, frequency, period)` keys are
-distinct; **690 are published more than once and 429 disagree between
+bulletins. Only 2 522 `(country, indicator, frequency, period)` keys are
+distinct; **878 are published more than once and 475 disagree between
 bulletins** — those are revisions. Since the table's unique key is
-`(provider, dataset, seriesCode, period)`, writing the 7 364 as-is would be
-5 274 silent collisions where the last writer wins, leaving whichever
-bulletin happened to be read last. The injector reduces to the **most recent
+`(provider, dataset, seriesCode, period)`, writing all of them as-is would be
+silent collisions where the last writer wins, leaving whichever bulletin
+happened to be read last. The injector reduces to the **most recent
 bulletin**, the same shape as `toObservations` reducing vintages, and prints
 the revision count on every run. The revision history stays in the JSON
 until the vintage columns exist.
 
-**The EDEN cross-check refused the monthly block, and that is why it exists.**
-Two quantities overlap with EDEN, from genuinely independent sources — a
-BCEAO portal against the debt agency's PDFs:
+**`find_tables()` misses the tables with no ruling lines, silently** — 621
+observations, a quarter of the conjunctural block, were simply never read and
+nothing said so. `lire_conjoncture_par_position` recovers them by matching
+each number to the nearest period label **by x-coordinate**, so it does not
+depend on how the extractor splits cells. The index reader stays primary and
+the positional one only fills its gaps, because reading whole cells is what
+makes the index reader immune to the next trap:
+
+> **A detached minus sign.** In the recent bulletins `-45,4` comes out of
+> `get_text("words")` as two tokens, `-` then `45,4`. Dropping the orphan
+> sign turns a 45 % collapse in industrial production into a 45 % surge.
+> Ten values were affected, all in the T2 2025 bulletin. `recolle_signes`
+> reattaches a sign that touches its number.
+
+**The bulletins themselves carry wrong month labels**, and this one cost a
+wrong conclusion before it was found:
+
+- T4 2025, Benin: quarterly columns `2025-T2` / `2025-T3`, monthly columns
+  **`Mars-25` / `Avr-25`** — the previous template's months, left
+  un-updated. The same page says "Sources : BCEAO, janvier 2025".
+- T1 2026, Cote d'Ivoire: **`dec.-25` then `janv.-25`**. December followed
+  by January of the *same* year is impossible; the year was not incremented.
+
+Because those values come from a *more recent* bulletin, the reduction let
+them overwrite correct ones: Benin's March 2025 inflation went from 0.7
+(right, and confirmed by EDEN) to 1.8. `corrige_mois` now requires a monthly
+label to fall within the six months ending at the bulletin's own quarter,
+repairs it with +1 year when that lands in the window, and **drops it
+otherwise** — a label three quarters wrong cannot be guessed. Two repaired,
+four dropped, no false positives.
+
+> **The window is keyed on the bulletin's quarter, not on its own quarterly
+> columns.** That was the first attempt and it was wrong: the Ivorian T4 2024
+> page carries columns `2024T2` / `2024T4` — already a suspect heading — with
+> perfectly legitimate `sept-24` / `oct-24` months that the floor so computed
+> rejected. You do not validate one doubtful label with another.
+
+**What the cross-check with EDEN establishes, and what it does not.** Two
+quantities overlap, from genuinely independent sources — a BCEAO portal
+against the debt agency's PDFs:
 
 | block | check | result |
 |---|---|---|
-| annual (TOFE) | `recettes − dépenses = solde` | **111 / 111** |
-| annual | `solde / PIB nominal = solde % PIB` (GDP from EDEN) | **63 / 63** |
-| annual | `solde` vs EDEN `FP1043A0AP` | 48 / 54, all 6 gaps in 2019–2020 |
-| monthly | `inflation` vs EDEN `SR3072M0BP` | 291 / 410 — **refused** |
+| annual (TOFE) | `recettes - depenses = solde` | **111 / 111** |
+| annual | `solde / nominal GDP = solde % GDP` (GDP from EDEN) | **63 / 63** |
+| annual | `solde` vs EDEN `FP1043A0AP` | 48 / 54, all 6 gaps in 2019-2020 |
+| monthly | `inflation` vs EDEN `SR3072M0BP` | 409 identical, 89 rounding, 68 real |
 
-The annual block passes three independent ways. Its 2019–2020 gaps are a
-**vintage effect**, not a parse error: the bulletins stopped reprinting those
-years while EDEN kept revising them. Senegal's 2019 balance reads −537.2 as
-last published and −1 350.6 at EDEN — a 2.5× upward revision, which is the
-concealed-deficit restatement, and the bulletin figure is the correct record
-of *what was published at the time*. The injector reports the most recent
-period in disagreement against the most recent compared, because a gap on a
-recent period would mean something else entirely.
+Of the 68 real gaps, 44 are on pre-2025 periods — a **vintage effect**, since
+the bulletins stopped reprinting those years while EDEN kept revising them.
+Senegal's 2019 balance reads -537.2 as last published and -1 350.6 at EDEN,
+a 2.5x restatement, and the bulletin figure is the correct record of *what
+was published at the time*. The 24 remaining gaps are on recent periods and
+concentrate on **Mali and Niger** — Mali's March 2025 inflation is 9.6 % in
+the bulletin and 6.7 % at EDEN, and the raw PDF cell was checked: the reader
+is right and the two BCEAO channels disagree. That is a question for the
+Bank, not a bug, and the provider column is what keeps it answerable.
 
-The monthly block (inflation, money supply, industrial production — 1 629
-observations) is **held, not injected**. Of 119 inflation discrepancies, 67
-are rounding, but **22 carry the value of a different month** and 30 are
-unexplained with a real gap: the period attribution is wrong in some
-bulletins. Worse, money supply and industrial production come from the same
-table with **no independent source to check them against**, so the same
-drift would be invisible there. They also add almost nothing — EDEN already
-publishes monthly inflation over 92 months, better and without PDF parsing.
-`--tout` injects them anyway; the default does not.
+> **A false lead worth remembering.** The monthly block was first *refused*,
+> on the conclusion that its period attribution was faulty — 22 values
+> appeared to belong to another month. That test proved nothing: on rates
+> given to one decimal in a narrow range, finding a value again three or
+> twelve months away is ordinary coincidence, and across ten offsets tried it
+> becomes likely. Re-reading the same tables by coordinates settled it —
+> **1 889 agreements out of 1 889** wherever both methods see the same cell.
+> Extending the coverage did not move the EDEN gap either (87.3 % -> 87.1 %),
+> which is what showed it to be a source difference rather than a parse
+> error.
 
 **Projections go to their own dataset.** The table has no `isForecast`
 column, so a bulletin's starred current-year figure would read as a measured
-fact. 389 measured land under `dataset = "BULLETIN"` and 72 projections under
-`"BULLETIN-PROJ"`. After reduction a key is one or the other, never both —
-245 projections were already superseded by a later bulletin's actual, and the
-reduction handles that by itself.
+fact. 2 450 measured land under `dataset = "BULLETIN"` and 72 projections
+under `"BULLETIN-PROJ"`. After reduction a key is one or the other, never
+both — 245 projections were already superseded by a later bulletin's actual,
+and the reduction handles that by itself.
 
 **What the bulletins uniquely add**: `recettes_et_dons`, `depenses` and the
-balance as a share of GDP exist in no other source in this database. EDEN
-carries only the balance in FCFA. The table now holds **10 611 measured
-observations**: 4 991 DBnomics, 5 159 EDEN, 461 bulletins. Undo is one
-statement: `DELETE FROM economic_indicators WHERE provider = 'UMOA-TITRES'`.
-Re-running the injector is idempotent — verified, 461 skipped on a second
-pass.
+balance as a share of GDP exist in no other source in this database, and
+`masse_monetaire` as a growth rate and `production_industrielle` exist
+nowhere else at all. EDEN carries only the balance in FCFA and M2 in levels.
+The table now holds **12 672 measured observations**: 4 991 DBnomics, 5 159
+EDEN, 2 522 bulletins. Undo is one statement:
+`DELETE FROM economic_indicators WHERE provider = 'UMOA-TITRES'`. Re-running
+the injector is idempotent — verified, 461 skipped on a second pass.
 
 Three consequences worth having in mind before anyone plans this work:
 

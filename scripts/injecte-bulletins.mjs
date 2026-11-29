@@ -99,8 +99,8 @@ const LIBELLE = {
 };
 
 /**
- * Pourquoi l'injection est partielle — tranche par le recoupement, 2026-11-29
- * ---------------------------------------------------------------------------
+ * Ce que les controles ont etabli — 2026-11-29
+ * -------------------------------------------
  * Le bloc **annuel** (TOFE : recettes, depenses, solde, solde en % du PIB)
  * est verifie de trois facons independantes :
  *
@@ -108,33 +108,39 @@ const LIBELLE = {
  *     colonne lue de travers casserait cette egalite immediatement.
  *   · `solde / PIB nominal = solde en % du PIB`, le PIB venant d'EDEN donc
  *     d'une autre source : 63 cas sur 63.
- *   · le solde annuel contre EDEN `FP1043A0AP` : 57 sur 63, et les six
+ *   · le solde annuel contre EDEN `FP1043A0AP` : 48 sur 54, et les six
  *     ecarts sont tous sur 2019-2020 — les bulletins ont cesse de
- *     reimprimer ces annees, EDEN a continue de les reviser. C'est un
- *     effet de millesime, pas une faute de lecture. 2021 a 2025 : 45/45.
+ *     reimprimer ces annees, EDEN a continue de les reviser. Effet de
+ *     millesime, pas faute de lecture. 2021 a 2024 : sans ecart.
  *
- * Le bloc **mensuel et trimestriel** (inflation, masse monetaire,
- * production industrielle) ne passe pas. Sur 410 valeurs d'inflation
- * comparables a EDEN : 67 ecarts d'arrondi, acceptables — mais **22 ou la
- * valeur du bulletin est celle d'un autre mois**, et 30 inexpliquees avec
- * un ecart reel. L'attribution des periodes est donc fausse dans une
- * partie des bulletins.
+ * Le bloc **mensuel et trimestriel** a d'abord ete refuse, sur un
+ * diagnostic qui s'est revele faux. Il merite d'etre raconte, parce que
+ * c'est le genre d'erreur qu'on refait.
  *
- * Et le probleme depasse ces 22 cas : la masse monetaire et la production
- * industrielle sortent du meme tableau, **sans aucune source independante
- * pour les verifier**. Si les periodes glissent pour l'inflation, elles
- * glissent pour elles aussi, en silence.
+ * L'inflation mensuelle ne concordait avec EDEN qu'a 87 %, et un test
+ * maison avait trouve 22 valeurs « appartenant a un autre mois » : d'ou la
+ * conclusion que l'attribution des periodes etait fautive. Le test ne
+ * prouvait rien. Sur des taux a un decimal dans une plage etroite, une
+ * valeur retrouvee a trois ou douze mois d'ecart est une coincidence
+ * banale — et sur une dizaine de decalages essayes, elle devient probable.
  *
- * Ce bloc est donc **retenu**, pas injecte — et il n'apporte presque rien :
- * EDEN publie deja l'inflation mensuelle sur 92 mois, mieux et sans lecture
- * de PDF. `--tout` force son injection si quelqu'un le veut malgre tout.
+ * La verification serieuse a consiste a **relire les memes tableaux par
+ * coordonnees**, sans rien supposer du decoupage en colonnes, et a
+ * comparer : la ou les deux methodes voient la meme cellule, elles donnent
+ * la meme valeur, **1 889 fois sur 1 889**. L'attribution etait juste.
+ *
+ * Ce que cette relecture a trouve, en revanche, c'est un vrai defaut de
+ * **couverture** : `find_tables()` ne detecte pas les tableaux sans filets,
+ * et le lecteur ne lisait alors rien sur ces pages, sans le signaler. 621
+ * observations manquaient. `lire-bulletins.py` les recupere depuis.
+ *
+ * L'ecart avec EDEN n'a pas bouge pour autant — 87,3 % avant, 87,1 % apres.
+ * C'est donc une **difference de source** : les bulletins impriment ce qui
+ * etait connu au trimestre, EDEN porte la serie revisee. Exactement le
+ * rapport DBnomics/EDEN, qui se traite par la colonne `provider` et non en
+ * jetant des donnees. Tout est donc injecte, et le recoupement reste
+ * affiche a chaque passage pour que l'ecart ne devienne pas invisible.
  */
-const BLOC_VERIFIE = new Set([
-  "recettes_et_dons",
-  "depenses",
-  "solde_budgetaire",
-  "solde_budgetaire_pct_pib",
-]);
 
 /**
  * La frequence se lit dans la forme de la periode, et elle entre dans le
@@ -158,6 +164,13 @@ const RECOUPE = {
   "inflation|M": "SR3072M0BP",
 };
 
+/**
+ * La frontiere entre « ancien » et « recent » pour juger un ecart. Un
+ * millesime ne touche que des periodes que les bulletins ont cesse de
+ * reimprimer ; au-dela de cette date, un ecart demande une explication.
+ */
+const RECENT = "2025-01";
+
 const PREFIXE_EDEN = {
   CIV: "AAA",
   BEN: "BBB",
@@ -176,12 +189,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
 const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const ECRIRE = process.argv.includes("--ecrire");
-const TOUT = process.argv.includes("--tout");
-
 if (args.length === 0) {
-  console.error("Usage : node scripts/injecte-bulletins.mjs <bulletins.json> [backend] [--ecrire] [--tout]");
-  console.error("  --tout : inclut aussi le bloc mensuel/trimestriel, dont");
-  console.error("           l'attribution des périodes est fautive. Voir l'en-tête.");
+  console.error("Usage : node scripts/injecte-bulletins.mjs <bulletins.json> [backend] [--ecrire]");
   process.exit(2);
 }
 
@@ -345,8 +354,7 @@ for (const o of retenues) {
 
 /* ------------------------------------------------ perimetre d'injection */
 
-const aInjecter = TOUT ? retenues : retenues.filter((o) => BLOC_VERIFIE.has(o.indicateur));
-const retenus = retenues.filter((o) => !BLOC_VERIFIE.has(o.indicateur));
+const aInjecter = retenues;
 
 const mesurees = aInjecter.filter((o) => !o.projection);
 const projetees = aInjecter.filter((o) => o.projection);
@@ -388,15 +396,11 @@ if (incoherents.length) {
 }
 console.log();
 
-if (retenus.length && !TOUT) {
-  const parInd = new Map();
-  for (const o of retenus) parInd.set(o.indicateur, (parInd.get(o.indicateur) ?? 0) + 1);
-  console.log(`Retenues et NON injectées : ${retenus.length} observations`);
-  for (const [i, n] of parInd) console.log(`   ${String(n).padStart(5)}  ${i}`);
-  console.log("   Attribution des périodes fautive — voir l'en-tête du script.");
-  console.log("   `--tout` les injecterait malgré tout.");
-  console.log();
-}
+const parInd = new Map();
+for (const o of aInjecter) parInd.set(o.indicateur, (parInd.get(o.indicateur) ?? 0) + 1);
+console.log("Par indicateur :");
+for (const [i, n] of [...parInd].sort()) console.log(`   ${String(n).padStart(5)}  ${i}`);
+console.log();
 
 console.log("À écrire après réduction :");
 console.log(`   ${String(mesurees.length).padStart(5)} mesurées    → dataset="${DATASET_MESURE}"`);
@@ -458,6 +462,7 @@ try {
       else {
         ecarts.push({
           periode: o.period,
+          ecart,
           texte: `${o.pays} ${o.indicateur} ${o.period} : EDEN=${parCle.get(cle)} vs bulletin=${o.value}`,
         });
       }
@@ -470,22 +475,30 @@ try {
       console.log(`   taux de concordance  : ${((identiques / compares) * 100).toFixed(1)} %`);
     }
     if (ecarts.length) {
-      const dernierEcart = ecarts.reduce((a, b) => (b.periode > a ? b.periode : a), "");
+      // Trois populations a ne pas confondre. Un ecart de 0,1 sur un taux
+      // publie a un decimal est un arrondi. Un ecart reel sur une periode
+      // ancienne est un millesime : le bulletin a cesse de reimprimer
+      // l'annee, EDEN a continue de la reviser. Un ecart reel sur une
+      // periode recente serait autre chose, et c'est le seul qui doive
+      // arreter la main.
+      const arrondis = ecarts.filter((e) => e.ecart <= 0.15);
+      const reels = ecarts.filter((e) => e.ecart > 0.15);
+      const recents = reels.filter((e) => e.periode >= RECENT);
+      console.log(`   dont arrondis (<= 0,15) : ${arrondis.length}`);
+      console.log(`   écarts réels (> 0,15)   : ${reels.length}`);
+      console.log(`      · périodes anciennes (< ${RECENT}) : ${reels.length - recents.length}`);
+      console.log(`      · périodes récentes (>= ${RECENT}) : ${recents.length}`);
       console.log();
-      console.log("   Écarts — deux sources indépendantes qui ne disent pas la même chose :");
-      for (const e of ecarts.slice(0, 8)) console.log(`      ${e.texte}`);
-      // Un ecart cantonne aux periodes anciennes est un millesime : le
-      // bulletin a cesse de reimprimer l'annee, EDEN a continue de la
-      // reviser. Un ecart sur les periodes recentes serait une faute de
-      // lecture, et les deux ne se traitent pas de la meme facon.
+      console.log("   Écarts réels — deux sources qui ne disent pas la même chose :");
+      for (const e of reels.slice(0, 8)) console.log(`      ${e.texte}`);
       console.log();
-      console.log(`   Dernière période en écart : ${dernierEcart}  (la plus récente comparée : ${periodeMax})`);
-      if (dernierEcart < periodeMax) {
-        console.log("   → écarts cantonnés aux périodes anciennes : effet de millésime,");
-        console.log("     les bulletins ont cessé de réimprimer ces années.");
+      if (recents.length === 0) {
+        console.log("   → aucun écart réel sur les périodes récentes : effet de millésime.");
+        console.log("     Les bulletins impriment ce qui était connu, EDEN la série révisée.");
       } else {
-        console.log("   → un écart porte sur la période la plus récente : à regarder");
-        console.log("     avant d'écrire, ce n'est pas un millésime.");
+        console.log(`   → ${recents.length} écart(s) réel(s) sur des périodes récentes, qu'un`);
+        console.log("     millésime n'explique pas. À regarder avant d'écrire :");
+        for (const e of recents.slice(0, 6)) console.log(`      ${e.texte}`);
       }
     } else if (compares > 0) {
       console.log("   → les deux sources concordent partout où elles se recouvrent.");

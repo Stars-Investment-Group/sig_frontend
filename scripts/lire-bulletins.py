@@ -126,6 +126,84 @@ def periode(entete):
     return None, projection
 
 
+# Les etiquettes de mois corrigees, et celles qu'on a du abandonner. Des
+# compteurs de module : ces listes ne servent qu'au rapport final, et les
+# faire remonter par les signatures alourdirait les deux lecteurs.
+MOIS_CORRIGES = []
+MOIS_ABANDONNES = []
+
+
+def _fin_de_trimestre(t):
+    """« 2026-Q1 » -> « 2026-03 »."""
+    m = re.fullmatch(r"(\d{4})-Q([1-4])", t or "")
+    return f"{m.group(1)}-{int(m.group(2)) * 3:02d}" if m else None
+
+
+def _plus_un_an(p):
+    return f"{int(p[:4]) + 1}-{p[5:]}"
+
+
+def corrige_mois(periodes, trimestre, ou):
+    """Verifie les etiquettes de mois d'un tableau contre ses trimestres.
+
+    **Les bulletins se trompent d'etiquette**, et les deux cas rencontres
+    faussent la donnee sans rien casser :
+
+      - T4 2025, fiche du Benin : colonnes trimestrielles « 2025-T2 » et
+        « 2025-T3 », colonnes mensuelles « Mars-25 » et « Avr-25 ». Un
+        bulletin du quatrieme trimestre ne commente pas mars : l'en-tete du
+        trimestre precedent a ete recopie sans etre mis a jour. La meme page
+        porte « Sources : BCEAO, janvier 2025 » dans un bulletin de T4.
+      - T1 2026, fiche de la Cote d'Ivoire : « dec.-25 » puis
+        « janv.-25 ». Decembre suivi de janvier de la **meme** annee est
+        impossible : l'annee n'a pas ete incrementee.
+
+    Sans controle, ces valeurs prennent la place des bonnes a la reduction,
+    puisqu'elles viennent d'un bulletin plus recent : c'est ainsi que
+    l'inflation beninoise de mars 2025 passait de 0,7 (juste, confirme par
+    EDEN) a 1,8.
+
+    La regle : un bulletin trimestriel commente des mois **recents**. La
+    fenetre admise va donc de six mois avant la fin de son trimestre
+    jusqu'a cette fin. Hors fenetre, on tente « + un an » — ce qui repare
+    le second cas sans ambiguite — et a defaut on **jette** : une etiquette
+    fausse de trois trimestres ne se devine pas.
+
+    La fenetre se cale sur le trimestre du bulletin, **pas sur ses colonnes
+    trimestrielles**. Premiere version essayee, et c'etait une erreur : la
+    fiche ivoirienne de T4 2024 porte les colonnes « 2024T2 » et « 2024T4 »
+    — un intitule deja suspect — et des mois « sept-24 » et « oct-24 » tout
+    a fait legitimes, que le plancher ainsi calcule rejetait. On ne valide
+    pas une etiquette douteuse avec une autre.
+
+    Rend {periode_lue: periode_retenue}, sans les abandons.
+    """
+    mois = [p for p in periodes if re.fullmatch(r"\d{4}-\d{2}", p)]
+    if not mois:
+        return {p: p for p in periodes}
+
+    plafond = _fin_de_trimestre(trimestre)
+    if not plafond:
+        return {p: p for p in periodes}
+
+    # Six mois avant la fin du trimestre du bulletin.
+    t = int(plafond[:4]) * 12 + int(plafond[5:]) - 1 - 6
+    plancher = f"{t // 12:04d}-{t % 12 + 1:02d}"
+
+    sortie = {p: p for p in periodes if p not in mois}
+    for p in mois:
+        if plancher <= p <= plafond:
+            sortie[p] = p
+            continue
+        repare = _plus_un_an(p)
+        if plancher <= repare <= plafond:
+            sortie[p] = repare
+            MOIS_CORRIGES.append(f"{ou} : {p} → {repare}")
+        else:
+            MOIS_ABANDONNES.append(f"{ou} : {p} (hors [{plancher}, {plafond}])")
+    return sortie
+
+
 def trimestre_du_nom(nom):
     m = re.search(r"(\d{4})_T(\d)", nom)
     return f"{m.group(1)}-Q{m.group(2)}" if m else nom
@@ -212,6 +290,13 @@ def lire_synthese(page, bulletin, trimestre, pays):
         if not entetes:
             continue
 
+        # Une colonne abandonnee est marquee `None`, jamais retiree : dans
+        # le lecteur par position, retirer une colonne ferait tomber ses
+        # nombres sur la colonne voisine.
+        corr = corrige_mois([pp for _, pp, _ in entetes], trimestre,
+                            f"{bulletin} {pays}")
+        entetes = [(i, corr.get(pp), pr) for i, pp, pr in entetes]
+
         for row in lignes[depart:]:
             intitule = sans_accent(row[0] or "")
             if not intitule:
@@ -220,7 +305,7 @@ def lire_synthese(page, bulletin, trimestre, pays):
             if not cle:
                 continue
             for i, per, proj in entetes:
-                if i >= len(row):
+                if per is None or i >= len(row):
                     continue
                 val = nombre(row[i])
                 if val is None:
@@ -239,6 +324,148 @@ def lire_synthese(page, bulletin, trimestre, pays):
     return sorties
 
 
+# --------------------------------------------------------------------------
+# Le complement par position — et ce qu'il corrige vraiment
+# --------------------------------------------------------------------------
+# `find_tables()` ne detecte pas tous les tableaux : plusieurs fiches pays
+# n'ont aucun filet, et la fonction rend alors zero tableau exploitable. Le
+# lecteur par index ne lit donc **rien** sur ces pages, sans le signaler —
+# 621 observations manquaient a l'appel sur les 31 bulletins, soit un quart
+# du bloc conjoncturel.
+#
+# Ce que ce complement n'est pas : une correction de l'attribution des
+# periodes. Celle-ci a ete soupconnee le 2026-11-29 a cause de 22 valeurs
+# qui semblaient appartenir a un autre mois, puis **mise hors de cause** :
+# la ou les deux methodes voient la meme cellule, elles donnent la meme
+# valeur, 1 889 fois sur 1 889. Les 22 cas etaient des coincidences — sur
+# des taux a un decimal dans une plage etroite, une valeur retrouvee a
+# douze mois d'ecart ne prouve rien.
+#
+# L'ecart restant avec EDEN (13 % des valeurs d'inflation mensuelle) n'a pas
+# bouge avec la couverture etendue : 87,3 % avant, 87,1 % apres. Ce n'est
+# donc pas une faute de lecture mais une **difference de source** — les
+# bulletins impriment ce qui etait connu au trimestre, EDEN porte la serie
+# revisee. Le meme phenomene que DBnomics contre EDEN, et il se traite de
+# la meme facon : par la colonne `provider`, pas en jetant des donnees.
+
+SIGNES = {"-", "−", "‐", "–"}
+
+
+def recolle_signes(mots):
+    """Recolle un signe moins detache au nombre qui le suit.
+
+    Dans les bulletins recents « -45,4 » sort en deux mots, « - » puis
+    « 45,4 ». Separes, le signe est jete et 45,4 subsiste : une chute de
+    45 % de la production industrielle devient une hausse de 45 %.
+    L'extracteur de tableaux rend la cellule entiere et ignore ce piege ;
+    une lecture par mots doit le rattraper elle-meme. Dix valeurs etaient
+    concernees, toutes dans le bulletin de T2 2025.
+    """
+    sortie, i = [], 0
+    while i < len(mots):
+        w = mots[i]
+        suivant = mots[i + 1] if i + 1 < len(mots) else None
+        # w[2] est le bord droit du mot : le signe doit toucher le nombre.
+        if w[4].strip() in SIGNES and suivant and suivant[0] - w[2] < 8:
+            sortie.append((w[0], suivant[1], suivant[2], suivant[3], "-" + suivant[4]))
+            i += 2
+        else:
+            sortie.append(w)
+            i += 1
+    return sortie
+
+
+def par_ligne_de_base(mots, tol=3.0):
+    """Regroupe les mots par ligne de base, signes recolles."""
+    g = {}
+    for w in mots:
+        cle = next((k for k in g if abs(k - w[1]) <= tol), None)
+        g.setdefault(w[1] if cle is None else cle, []).append(w)
+    return {y: recolle_signes(sorted(v, key=lambda w: w[0]))
+            for y, v in sorted(g.items())}
+
+
+def lire_conjoncture_par_position(page, bulletin, trimestre, pays):
+    """Le tableau de conjoncture, lu par position plutot que par index.
+
+    Volontairement limite a ce tableau : c'est la que la couverture
+    manquait. Le tableau des finances publiques, lui, sort complet du
+    lecteur par index — 461 observations sur 468 possibles — et ses
+    intitules tiennent sur une seule ligne, ce qui rendrait la fenetre de
+    regroupement ci-dessous ambigue.
+
+    La restriction a la bande du tableau est indispensable : le graphique du
+    bas porte un axe « 2013 2014 ... 2019 », soit sept etiquettes de periode
+    — davantage que l'en-tete du tableau. Sans elle c'est l'axe qui est pris
+    pour en-tete, et plus rien ne s'aligne.
+    """
+    titres = page.search_for("Indicateurs conjoncturels")
+    if not titres:
+        return []
+    haut = titres[0].y1
+    apres = [s.y0 for s in page.search_for("Source") if s.y0 > haut]
+    bas = min(apres, default=haut + 150)
+
+    mots = [w for w in page.get_text("words") if haut <= w[1] <= bas]
+    if not mots:
+        return []
+    lignes = par_ligne_de_base(mots)
+
+    # L'en-tete : la ligne qui porte le plus d'etiquettes de periode.
+    entete, colonnes = None, []
+    for y, ws in lignes.items():
+        trouvees = [(w, *periode(w[4])) for w in ws]
+        trouvees = [(w, p, pr) for w, p, pr in trouvees if p]
+        if len(trouvees) > len(colonnes):
+            entete, colonnes = y, trouvees
+    if len(colonnes) < 2:
+        return []
+
+    corr = corrige_mois([pp for _, pp, _ in colonnes], trimestre,
+                        f"{bulletin} {pays}")
+    colonnes = [(w, corr.get(pp), pr) for w, pp, pr in colonnes]
+
+    # Une etiquette posee dans la colonne des libelles n'est pas une colonne
+    # de donnees — « 2018T2 » a x=74 sur la fiche du Mali, la ou les
+    # intitules commencent. Aucun nombre ne s'aligne dessous, et l'exigence
+    # de proximite ci-dessous suffit a l'ecarter.
+    bord = min(w[0] for w, _, _ in colonnes) - 10
+
+    sorties = []
+    for y, ws in lignes.items():
+        if y <= entete:
+            continue
+        nombres = [(w[0], nombre(w[4])) for w in ws if w[0] > bord]
+        nombres = [(x, v) for x, v in nombres if v is not None]
+        if not nombres:
+            continue
+        # Les intitules s'etalent sur deux ou trois lignes et la ligne des
+        # valeurs tombe entre elles : on les rassemble autour d'elle. Les
+        # trois lignes du tableau sont a ~27 points l'une de l'autre, donc
+        # une fenetre de 16 ne deborde pas sur la voisine.
+        intitule = sans_accent(" ".join(
+            w[4] for yy in lignes if abs(yy - y) < 16
+            for w in lignes[yy] if w[0] < bord
+        ))
+        cle = next((v for k, v in LIGNES.items() if k in intitule), None)
+        if not cle:
+            continue
+        for x, v in nombres:
+            w, per, proj = min(colonnes, key=lambda c: abs(c[0][0] - x))
+            if per is None or abs(w[0] - x) > 40:
+                continue
+            sorties.append({
+                "bulletin": bulletin,
+                "trimestre": trimestre,
+                "pays": pays,
+                "indicateur": cle,
+                "periode": per,
+                "valeur": v,
+                "projection": proj,
+            })
+    return sorties
+
+
 def main(dossier, sortie):
     d = Path(dossier)
     fichiers = sorted(d.glob("*.pdf"))
@@ -247,6 +474,7 @@ def main(dossier, sortie):
         return 2
 
     eurobonds, macro = [], []
+    n_pos_total = 0
     illisibles = []
     par_fichier = {}
 
@@ -259,7 +487,7 @@ def main(dossier, sortie):
             continue
 
         pays_courant = "UMOA"
-        n_eb, n_ma = 0, 0
+        n_eb, n_ma, n_pos = 0, 0, 0
 
         # Ne detecter les tableaux que sur les pages qui en portent un
         # d'interet. `find_tables()` coute environ une demi-seconde par
@@ -314,8 +542,20 @@ def main(dossier, sortie):
                 n_eb += len(eb)
             if re.search(r"Indicateurs\s+conjonctur", texte, re.I):
                 ma = lire_synthese(page, f.name, trimestre, pays_courant)
+                # Le lecteur par index reste primaire : il est verifie, et
+                # il lit la cellule entiere donc ne perd pas les signes.
+                # Le complement ne comble que ses trous.
+                vues = {(m["indicateur"], m["periode"]) for m in ma}
+                pos = [
+                    m for m in lire_conjoncture_par_position(
+                        page, f.name, trimestre, pays_courant)
+                    if (m["indicateur"], m["periode"]) not in vues
+                ]
+                n_pos += len(pos)
                 macro.extend(ma)
-                n_ma += len(ma)
+                macro.extend(pos)
+                n_ma += len(ma) + len(pos)
+        n_pos_total += n_pos
         par_fichier[f.name] = (n_eb, n_ma)
         doc.close()
 
@@ -369,6 +609,17 @@ def main(dossier, sortie):
         print(f"périodes      : {pers[0]} → {pers[-1]}")
         ind = sorted({m["indicateur"] for m in macro})
         print(f"indicateurs   : {', '.join(ind)}")
+        print(f"récupérées par position : {n_pos_total} "
+              "(tableaux que find_tables() ne détecte pas)")
+        if MOIS_CORRIGES or MOIS_ABANDONNES:
+            print()
+            print("Étiquettes de mois incohérentes dans les bulletins :")
+            print(f"   corrigées (+1 an)  : {len(MOIS_CORRIGES)}")
+            for e in MOIS_CORRIGES[:4]:
+                print(f"      {e}")
+            print(f"   abandonnées        : {len(MOIS_ABANDONNES)}")
+            for e in MOIS_ABANDONNES[:4]:
+                print(f"      {e}")
 
     if eurobonds:
         avec_yield = [e for e in eurobonds if e["yieldToMaturity"] is not None]
