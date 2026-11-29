@@ -68,9 +68,42 @@ def sans_accent(texte):
     return re.sub(r"[^a-z0-9 ]+", " ", t.lower()).strip()
 
 
+# Les onglets dont l'absence est normale : ni un pays, ni une erreur.
+ONGLETS_ATTENDUS_SANS_PAYS = ("feuil", "sheet", "umoa", "umao", "ensemble", "union",
+                              "synthese", "graph", "donnees", "data")
+
+# Tout nom d'onglet non reconnu passe ici, pour etre signale en fin de lecture.
+onglets_inconnus: dict[str, str] = {}
+
+
 def code_pays(nom_onglet):
+    """Le code ISO d'un onglet pays, ou None.
+
+    La correspondance ne peut pas etre une egalite : le 2026-11-29, deux
+    classeurs ont fait disparaitre le Burkina Faso de tout le produit, sans
+    la moindre erreur, parce qu'ils nomment leur onglet « BURKINA FASO » la
+    ou les precedents disaient « Burkina ». Treize points de courbe et un
+    Etat entier evapores, avec un fichier parfaitement lisible.
+
+    On cherche donc le mot-cle **dans** le libelle, et surtout : tout onglet
+    non reconnu est collecte et affiche a la fin. Une orthographe nouvelle
+    doit se voir, pas se traduire par un pays manquant.
+    """
     cle = re.sub(r"\s+", " ", sans_accent(nom_onglet))
-    return PAYS.get(cle)
+    if not cle:
+        return None
+
+    direct = PAYS.get(cle)
+    if direct:
+        return direct
+
+    for mot, code in PAYS.items():
+        if mot in cle:
+            return code
+
+    if not any(cle.startswith(p) for p in ONGLETS_ATTENDUS_SANS_PAYS):
+        onglets_inconnus.setdefault(cle, nom_onglet)
+    return None
 
 
 def colonne(ref):
@@ -275,6 +308,12 @@ def main(dossier, sortie=None):
             print(f"   {nom[:66]}")
         if len(hors_sujet) > 6:
             print(f"   … et {len(hors_sujet) - 6} autres")
+    if onglets_inconnus:
+        print(f"\n⚠ {len(onglets_inconnus)} onglet(s) NON RECONNU(S) — un pays "
+              "manque peut-être dans la courbe :")
+        for nom in list(onglets_inconnus.values())[:10]:
+            print(f"   « {nom} »")
+        print("   Ajoutez le libellé à PAYS si c'est bien un État.")
     if illisibles:
         print(f"\n{illisibles} classeurs illisibles")
 
