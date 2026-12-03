@@ -119,7 +119,20 @@ Also still on fixtures, labelled as such on screen: the country file's Policy & 
 **Level D was added on 2026-11-23**, on the owner's three-part segmentation: public / account / account + subscription. Four pages moved up, and Alerts took a **cap instead of a gate** — three with an account, all of them with the offer (`quotaGratuit` in `access.ts`, applied *after* the filters so a filter cannot empty a capped list).
 
 - **`/compare` stays C, and the word "privé" changed meaning between the two decisions.** On 2026-11-22 "privé" meant *needs an account* — there were only two levels. On 2026-11-23 the owner listed "les pages qui passent en privé" meaning *subscription*, prefaced by "tout reste le même", and `/compare` is not in that list. Both statements agree on C. It is still the only tool that sweeps 24 countries at once without being D, so if the intent was to sell it, that is one line in the table.
-- **Nothing in the backend can say who is a subscriber.** `prisma/schema.prisma`'s `User` has `role` (`RoleUser` = `USER | ADMIN | ANALYSTE`) and **no plan, tier or subscription column**; `register()` hardcodes `RoleUser.USER`. Those three values describe the *team*, not the commercial offer. `planOf()` in `client/src/api/auth.ts` is therefore the single point where D is decided: it reads a `plan`/`subscription` field defensively if one ever appears, and otherwise grants `pro` only to `ADMIN` and `ANALYSTE`. **Consequence to state rather than hide: today no self-registered account can open a D page.** Making one up would publish sold content to anyone, since registration is open.
+- **The backend can say who is a subscriber since 2026-12-01** — and it says so through a *table*, not a column. `subscriptions` (migration `20261201122355_add_user_subscriptions`) carries `plan` (`FREE | BASIC | PREMIUM | ENTERPRISE`), `status` (`PENDING | ACTIVE | EXPIRED | CANCELED`), a start and an end date, and a cascading FK to `User`. That shape is the right one and the reason matters: an abonnement has dates and a status that change, so **one account has several over its life**, and a `plan` column on `User` would have overwritten the history at every renewal. Verified against the live columns on 2026-12-03, not against `_prisma_migrations` — this repo has already met a migration marked applied whose columns did not exist.
+
+  ```
+  GET /subscriptions/me          -> { hasActiveSubscription, plan, status, subscription }
+  GET /subscriptions/me/history  -> { total, subscriptions[] }
+  ```
+
+  Both need the Bearer token; `/subscriptions/me` **never 404s** — with no active subscription it answers `hasActiveSubscription: false` with `plan: "FREE"`, a status it synthesises that is *not* in the database enum. The front's type follows what the route returns, not what the column stores. The service already filters on `ACTIVE` **and** on the date window, so an expired subscription does not come back: the screen re-checks nothing, because the clock that counts is the server's and a misconfigured workstation must not open a page someone paid for.
+
+- **`planOf()` is still the single point where D is decided, and the order of its two rules is load-bearing.** An active paid subscription wins. Otherwise `ADMIN` and `ANALYSTE` still pass — those roles describe the SIG team, no member of which has a row in `subscriptions`, so wiring only the first rule would have **closed** the D pages to the people building them. And `hasActiveSubscription` alone is not enough: a `FREE` row at status `ACTIVE` would set it to `true`, so the plan is checked too.
+
+- **The subscription arrives on a second request, and that creates the same third state as the session.** Between the session opening and the subscription landing, `plan` defaults to "gratuit" — answering that to a subscriber would flash the sales screen on a page they paid for. `planConnu` separates "free" from "not yet known", and `useAccessFor` returns `pending` for level D until the offer is established; `Gate.tsx` already renders a skeleton for it. A **failed** request is not an absence: `planConnu` still becomes `true` with a null subscription, so the account sees the offer. Staying `pending` would show a skeleton forever without saying why, and giving the benefit of the doubt would open sold content on a dropped network.
+
+- **There is no route to create a subscription** — the controller exposes the two reads and nothing else. So a subscription can only come from the database today, which `scripts/abonne-test.mjs` does (dry run without `--ecrire`, and `--retire` undoes it). That script is a finding to pass on, not a solution: without an admin route, nobody can ever sell a subscription except with direct access to the production database. **Measured 2026-12-03: 2 accounts, both `USER`, zero subscriptions — so no account can open a D page yet.**
 - **`accessOf()` now defaults to `D`, not `C`.** Since D exists the two possible oversights no longer cost the same: a page meant to be D that falls to C opens *paid* content to any free account, and registration takes ten seconds; a page meant to be C that falls to D is merely over-locked and someone says so the same day. The default must track the most restrictive level.
 - **`locked` and `upgrade` are different answers, and keeping them apart is what prevents a loop.** A free account sent from `/screener` to `/login` arrives *already signed in*; the login screen forwards it to its `next`, i.e. `/screener`, which bounces it back. `useAccessFor(level)` returns `upgrade` for that case and the gate renders the offer **in place**, redirecting nothing. The order also matters: an anonymous visitor on a D page gets `locked`, never the offer — proposing a subscription to someone who has not registered hides the actual next step. Verified 2026-11-23 across all four states.
 - `<main>` now also carries **`data-plan="gratuit" | "pro"`**, so a sweep can tell *why* a page opened. Without it a `granted` screen cannot be distinguished between "the account is subscribed" and "the page required nothing".
@@ -512,6 +525,15 @@ the `XS` ISIN written into `instrument_name` — and touches nothing else.
 > a distressed curve actually takes. Verified against the raw PDF cell
 > before accepting it. Anything reading this table must not clamp or reject
 > such values as outliers: they are the signal.
+
+**`sovereign_yields` gained `zero_coupon_rate` on 2026-12-01** (`DECIMAL(10,4)`,
+nullable), the column that was asked of the backend team. It reaches the front
+already: `/markets/yields` does a `findMany` with no `select`, so the whole
+record travels and `zeroCouponRate` is in the payload. But **0 of the 26 rows
+carry a value**, so anything reading it gets `null` — the UMOA-Titres
+zero-coupon curve (408 readings, 14 quarters, read by
+`scripts/lire-courbes-taux.py`) still has to be injected into it. Until then
+`CourbeTauxCard` on Marchés rightly stays on its static fixture.
 
 `sovereign_yields` now holds **26 rows: 22 measured, 4 fabricated**. The
 fabricated `CIV — Eurobond Côte d'Ivoire 2032` at 6.30 % was **deleted on
