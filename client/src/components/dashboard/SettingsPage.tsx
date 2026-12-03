@@ -378,7 +378,7 @@ function DataTab() {
     { name: "FRED", desc: "Federal Reserve Economic Data", status: "actif", color: "#3B82F6" },
     { name: "Eurostat", desc: "Statistiques officielles UE", status: "actif", color: "#8B5CF6" },
     { name: "IMF", desc: "International Monetary Fund", status: "actif", color: "#22C55E" },
-    { name: "World Bank", desc: "Banque mondiale — bases ouvertes", status: "actif", color: "#F59E0B" },
+    { name: "World Bank", desc: "Banque mondiale · bases ouvertes", status: "actif", color: "#F59E0B" },
     { name: "BCEAO", desc: "Banque Centrale des États de l'Afrique de l'Ouest", status: "planifié", color: "#14B8A6" },
   ];
 

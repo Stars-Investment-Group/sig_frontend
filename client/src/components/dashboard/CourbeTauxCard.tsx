@@ -132,7 +132,7 @@ export function CourbeTauxCard() {
 
   return (
     <SectionCard
-      title="Courbe des taux souverains — UMOA-Titres"
+      title="Courbe des taux souverains · UMOA-Titres"
       subtitle={`Arrêté du ${jour(COURBE_ARRETE)} · variation depuis le ${jour(
         COURBE_COMPARAISON
       )}`}
@@ -208,7 +208,7 @@ export function CourbeTauxCard() {
       </div>
 
       <p className="mt-3 text-xs text-muted-foreground">
-        ✅ Données réelles, lues dans les classeurs publiés par UMOA-Titres —
+        ✅ Données réelles, lues dans les classeurs publiés par UMOA-Titres,
         contrairement aux autres blocs de cette page, qui restent des données
         de maquette. Une variation à 0 bps signifie que le taux n’a pas bougé
         sur la semaine, ce qui est fréquent sur les maturités peu traitées.

@@ -131,7 +131,7 @@ function Module1() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className={SECTION_PADDING}>
           <H>Prévision vs consensus</H>
-          <p className="mb-3 text-xs text-muted-foreground">Croissance du PIB réel (%) — zone d'incertitude</p>
+          <p className="mb-3 text-xs text-muted-foreground">Croissance du PIB réel (%), zone d'incertitude</p>
           <GrowthVsConsensusChart />
         </div>
         <div className={SECTION_PADDING}>
@@ -245,7 +245,7 @@ function Module4() {
 function Module5() {
   return (
     <div className="space-y-6">
-      <H>Sector Focus — Cocoa</H>
+      <H>Sector Focus · Cocoa</H>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className={SECTION_PADDING}>
           <H>Cocoa Production &amp; Exports</H>

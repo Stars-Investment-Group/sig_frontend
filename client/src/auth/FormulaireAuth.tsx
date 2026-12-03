@@ -57,7 +57,7 @@ function messageDErreur(e: unknown, inscription: boolean): string {
     // passe, et on cherchait son erreur du mauvais cote pendant que le
     // serveur, lui, n'etait simplement pas lance.
     if (e.status === 0) {
-      return "Le serveur d’authentification n’est pas joignable. Vérifiez qu’il est démarré — ce n’est pas votre mot de passe.";
+      return "Le serveur d’authentification n’est pas joignable. Vérifiez qu’il est démarré, ce n’est pas votre mot de passe.";
     }
     if (e.status >= 500) {
       return "Le serveur a rencontré une erreur. Réessayez dans un instant.";

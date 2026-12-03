@@ -278,7 +278,7 @@ export function RegimeMapCard() {
                     role={tracked ? "button" : undefined}
                     aria-label={
                       tracked
-                        ? `${datum!.name} — ${STATE_LABEL[state]}, risque ${datum!.regime?.riskScore ?? "n/d"}/100`
+                        ? `${datum!.name}, ${STATE_LABEL[state]}, risque ${datum!.regime?.riskScore ?? "n/d"}/100`
                         : undefined
                     }
                     onMouseEnter={() => tracked && setHovered(code!)}

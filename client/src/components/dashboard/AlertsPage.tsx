@@ -18,6 +18,7 @@ import {
 import { useIsPro } from "@/auth/AuthContext";
 import { PlafondPro } from "@/auth/Gate";
 import { quotaOf } from "@/auth/access";
+import { BandeauMaquette } from "@/components/common/BandeauMaquette";
 
 /* =========================================================================
  * Alerts — Centre de signaux & alertes économiques.
@@ -219,9 +220,7 @@ export function AlertsPage() {
         <PlafondPro retenues={retenues} quoi="alerte" />
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        ⚠️ Données illustratives de maquette — remplacées par les données gouvernées du pipeline (spec §H).
-      </p>
+      <BandeauMaquette />
     </div>
   );
 }

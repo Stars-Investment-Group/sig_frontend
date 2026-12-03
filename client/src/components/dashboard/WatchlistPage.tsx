@@ -15,6 +15,7 @@ import { sourceAttr } from "@/api/useApiData";
 import type { ProfileSources } from "@/data/countryProfile";
 import { getStaticHistory, getRating } from "@/data/mockData";
 import { WATCHED_COUNTRIES } from "@/data/watchlist";
+import { BandeauMaquette } from "@/components/common/BandeauMaquette";
 
 /* =========================================================================
  * Watchlist — Pays & indicateurs placés sous surveillance.
@@ -313,9 +314,7 @@ export function WatchlistPage() {
           })}
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        ⚠️ Données illustratives de maquette — remplacées par les données gouvernées du pipeline (spec §H).
-      </p>
+      <BandeauMaquette />
     </div>
   );
 }

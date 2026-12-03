@@ -233,10 +233,10 @@ function buildHouseView(
   metrics: CountryProfile["metrics"]
 ): CountryProfile["houseView"] {
   const bullets = [
-    `Régime ${regime.regime.toLowerCase()} avec un momentum ${regime.momentum.toLowerCase()} — croissance à ${pct(metrics.growth)}.`,
+    `Régime ${regime.regime.toLowerCase()} avec un momentum ${regime.momentum.toLowerCase()}, croissance à ${pct(metrics.growth)}.`,
     `Inflation ${regime.inflationLevel === "high" ? "encore élevée" : regime.inflationLevel === "moderate" ? "modérée" : "contenue"} à ${pct(metrics.inflation)}, politique monétaire ${regime.policyStance.toLowerCase()}.`,
     `${rating.positiveDrivers[0]?.label ?? "Fondamentaux"} : ${rating.positiveDrivers[0]?.rationale ?? "principal soutien de la notation."}`,
-    `Point de vigilance — ${rating.negativeDrivers[0]?.label ?? "profil de risque"} : ${rating.negativeDrivers[0]?.rationale ?? "à surveiller."}`,
+    `Point de vigilance, ${rating.negativeDrivers[0]?.label ?? "profil de risque"} : ${rating.negativeDrivers[0]?.rationale ?? "à surveiller."}`,
   ];
   if (country.isAggregate) {
     bullets.push("Agrégat de zone : les dispersions internes ne sont pas reflétées par ces scores.");

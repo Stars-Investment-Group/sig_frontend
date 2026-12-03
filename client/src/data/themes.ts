@@ -193,7 +193,7 @@ function buildSignals(seed: ThemeSeed, codes: string[]): ThemeSignal[] {
         severity: severityFor(latest.value, threshold.max),
         countryCode: code,
         countryName: country?.name ?? code,
-        message: `${threshold.label} à ${latest.value.toFixed(1)}% — au-dessus du seuil de ${threshold.max}%`,
+        message: `${threshold.label} à ${latest.value.toFixed(1)}%, au-dessus du seuil de ${threshold.max}%`,
         triggeredAt: latest.releaseDate,
         isActive: true,
       });
@@ -211,7 +211,7 @@ function buildSignals(seed: ThemeSeed, codes: string[]): ThemeSignal[] {
       severity: profile.metrics.riskScore >= 65 ? "high" : "medium",
       countryCode: code,
       countryName: profile.country.name,
-      message: `Régime ${profile.regime.regime.toLowerCase()} en dégradation — risque ${profile.metrics.riskScore}/100`,
+      message: `Régime ${profile.regime.regime.toLowerCase()} en dégradation, risque ${profile.metrics.riskScore}/100`,
       triggeredAt: profile.lastUpdated.toISOString(),
       isActive: true,
     });

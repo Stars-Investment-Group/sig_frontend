@@ -63,7 +63,7 @@ export function QuantitativeTab({ profile }: { profile: CountryProfile }) {
         Les sept sections ci-dessous (prévisions vs consensus, courbe souveraine, secteur
         stratégique, qualité de données) restent adossées aux fixtures Côte d&apos;Ivoire. Elles se
         brancheront pays par pays dès que le module 3 exposera cette profondeur d&apos;historique.
-        Les repères ci-dessus, eux, suivent déjà {country.name} — régime{" "}
+        Les repères ci-dessus, eux, suivent déjà {country.name}, régime{" "}
         {regime.regime.toLowerCase()}.
       </KeyTakeaway>
 

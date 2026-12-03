@@ -66,13 +66,13 @@ export const TAUX_SEMAINES = 26;
 export const TAUX_DIRECTEURS: readonly TauxDirecteur[] = [
   { code: "ZZZSF3218J0GP", nom: "Fed", drapeau: "USA",
     paliers: [{ periode: "2024-01-01", valeur: 5.5 }, { periode: "2024-09-18", valeur: 4.75 }, { periode: "2024-12-18", valeur: 4.5 }, { periode: "2025-09-17", valeur: 4.25 }, { periode: "2025-10-29", valeur: 4 }, { periode: "2025-12-10", valeur: 3.75 }, { periode: "2026-09-16", valeur: 4 }] },
-  { code: "ZZZSF3215J0GP", nom: "BCE — facilité de dépôt", drapeau: "EMU",
+  { code: "ZZZSF3215J0GP", nom: "BCE · facilité de dépôt", drapeau: "EMU",
     paliers: [{ periode: "2024-01-01", valeur: 4 }, { periode: "2024-06-12", valeur: 3.75 }, { periode: "2024-09-18", valeur: 3.5 }, { periode: "2024-10-23", valeur: 3.25 }, { periode: "2024-12-12", valeur: 3 }, { periode: "2025-01-31", valeur: 2.75 }, { periode: "2025-03-12", valeur: 2.5 }, { periode: "2025-04-23", valeur: 2.25 }, { periode: "2025-06-11", valeur: 2 }, { periode: "2026-06-17", valeur: 2.25 }, { periode: "2026-09-16", valeur: 2.5 }] },
-  { code: "ZZZSF3216J0GP", nom: "Banque du Japon — escompte", drapeau: "JPN",
+  { code: "ZZZSF3216J0GP", nom: "Banque du Japon · escompte", drapeau: "JPN",
     paliers: [{ periode: "2024-01-01", valeur: -0.1 }, { periode: "2024-04-26", valeur: 0.1 }, { periode: "2024-07-31", valeur: 0.25 }, { periode: "2025-01-24", valeur: 0.5 }, { periode: "2025-12-19", valeur: 0.75 }, { periode: "2026-06-16", valeur: 1 }, { periode: "2026-09-18", valeur: 1.25 }] },
-  { code: "ZZZSF3211J0GP", nom: "BEAC — appels d'offres", drapeau: null,
+  { code: "ZZZSF3211J0GP", nom: "BEAC · appels d'offres", drapeau: null,
     paliers: [{ periode: "2024-01-01", valeur: 4.5 }, { periode: "2025-12-15", valeur: 4.75 }, { periode: "2026-06-29", valeur: 4.5 }] },
-  { code: "ZZZSF3207H0AP", nom: "BCEAO — guichet de prêt marginal", drapeau: "CIV",
+  { code: "ZZZSF3207H0AP", nom: "BCEAO · guichet de prêt marginal", drapeau: "CIV",
     paliers: [{ periode: "2024-W01", valeur: 5.5 }, { periode: "2025-W23", valeur: 5.25 }, { periode: "2026-W11", valeur: 5 }] },
 ];
 

@@ -111,7 +111,7 @@ export function CountriesPage() {
       ) : (
         <DetailPrive
           quoi={`L'onglet « ${activeTabLabel} »`}
-          detail={`Le résumé de ${country.name} reste consultable librement. L'analyse détaillée — notation, séries, prévisions et signaux — demande un compte, et vous serez ramené sur cet onglet.`}
+          detail={`Le résumé de ${country.name} reste consultable librement. L'analyse détaillée (notation, séries, prévisions et signaux) demande un compte, et vous serez ramené sur cet onglet.`}
         >
           <Suspense fallback={<TabLoader />}>
             {tab === "notation" && <NotationRiskTab profile={profile} />}

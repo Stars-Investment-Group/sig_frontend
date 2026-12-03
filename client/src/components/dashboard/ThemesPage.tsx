@@ -96,7 +96,7 @@ export function ThemesPage() {
   return (
     <DetailPrive
       quoi={`Le détail du thème « ${theme.name} »`}
-      detail="La liste des thèmes reste consultable librement. Les indicateurs, les pays concernés et les signaux calculés demandent un compte — vous reviendrez sur ce thème après connexion."
+      detail="La liste des thèmes reste consultable librement. Les indicateurs, les pays concernés et les signaux calculés demandent un compte, vous reviendrez sur ce thème après connexion."
     >
       <ThemeDetailView theme={theme} onBack={back} />
     </DetailPrive>

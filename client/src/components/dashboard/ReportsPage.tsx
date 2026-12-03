@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { type ReportType } from "@/data/reports";
 import { useReports } from "@/api/reports";
 import { sourceAttr } from "@/api/useApiData";
+import { BandeauMaquette } from "@/components/common/BandeauMaquette";
 
 /* =========================================================================
  * Reports — Bibliothèque de recherche & publications SIG.
@@ -201,9 +202,7 @@ export function ReportsPage() {
         </Card>
       )}
 
-      <p className="text-xs text-muted-foreground">
-        ⚠️ Données illustratives de maquette — remplacées par les données gouvernées du pipeline (spec §H).
-      </p>
+      <BandeauMaquette />
     </div>
   );
 }

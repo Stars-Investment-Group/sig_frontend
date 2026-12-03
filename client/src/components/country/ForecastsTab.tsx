@@ -213,7 +213,7 @@ export function ForecastsTab({ profile }: { profile: CountryProfile }) {
             <p className="text-xs font-semibold text-foreground">Pourquoi cela compte</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
               L&apos;espace de politique économique s&apos;améliore graduellement, mais les risques
-              baissiers — demande externe, prix des matières premières — justifient la prudence.
+              baissiers (demande externe, prix des matières premières) justifient la prudence.
             </p>
           </div>
         </SectionCard>
@@ -340,7 +340,7 @@ export function ForecastsTab({ profile }: { profile: CountryProfile }) {
 
         <SectionCard
           title="5. Driver Contributions"
-          subtitle={`Croissance ${round1(metrics.growth + 0.3).toFixed(1)}% — contributions en points`}
+          subtitle={`Croissance ${round1(metrics.growth + 0.3).toFixed(1)}%, contributions en points`}
           className="xl:col-span-1"
         >
           <DriverContributions profile={profile} />
@@ -431,7 +431,7 @@ export function ForecastsTab({ profile }: { profile: CountryProfile }) {
           <dl className="space-y-2.5 text-sm">
             {[
               ["Type de modèle", "Nowcast + projection à facteurs, révisé par millésime"],
-              ["Couverture", `${profile.country.name} — 4 séries au catalogue`],
+              ["Couverture", `${profile.country.name} · 4 séries au catalogue`],
               ["Fréquence de révision", "mensuelle, alignée sur les publications source"],
               ["Horizon", "3 ans (2025F - 2027F)"],
               ["Millésimes conservés", `${vintages.length} pour la dernière période`],
@@ -699,7 +699,7 @@ function Distribution({ profile }: { profile: CountryProfile }) {
             <div
               className="rounded-t-sm bg-primary/70"
               style={{ height: `${(bin.count / maxCount) * 100}%` }}
-              title={`${bin.value}% — ${bin.count} tirages`}
+              title={`${bin.value}% · ${bin.count} tirages`}
             />
           </div>
         ))}
@@ -988,7 +988,7 @@ function buildTakeaways(profile: CountryProfile) {
   return [
     {
       title: "Perspective de croissance",
-      text: `Croissance projetee a ${round1(metrics.growth + 0.3).toFixed(1)}% — regime ${regime.regime.toLowerCase()}, momentum ${regime.momentum.toLowerCase()}.`,
+      text: `Croissance projetee a ${round1(metrics.growth + 0.3).toFixed(1)}%, regime ${regime.regime.toLowerCase()}, momentum ${regime.momentum.toLowerCase()}.`,
     },
     {
       title: "Convergence de l'inflation",
@@ -1000,7 +1000,7 @@ function buildTakeaways(profile: CountryProfile) {
     },
     {
       title: "Position exterieure",
-      text: `Compte courant a ${metrics.currentAccount.toFixed(1)}% du PIB — ${rating.outlook.toLowerCase()}.`,
+      text: `Compte courant a ${metrics.currentAccount.toFixed(1)}% du PIB, ${rating.outlook.toLowerCase()}.`,
     },
   ];
 }

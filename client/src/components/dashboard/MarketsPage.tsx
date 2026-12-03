@@ -16,6 +16,7 @@ import {
 } from "@/api/markets";
 import { sourceAttr } from "@/api/useApiData";
 import { CourbeTauxCard } from "@/components/dashboard/CourbeTauxCard";
+import { BandeauMaquette } from "@/components/common/BandeauMaquette";
 
 /* =========================================================================
  * Markets — Synthèse des conditions de marché & liquidité.
@@ -177,7 +178,7 @@ export function MarketsPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <SectionCard
           title="Taux souverains de référence"
-          subtitle="Rendements souverains à 10 ans — États-Unis, Allemagne, Japon, Italie"
+          subtitle="Rendements souverains à 10 ans · États-Unis, Allemagne, Japon, Italie"
           className="lg:col-span-2"
         >
           <table className="w-full text-sm">
@@ -239,9 +240,7 @@ export function MarketsPage() {
         </Card>
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        ⚠️ Cotations illustratives de maquette — remplacées par les flux de marché réels (backend).
-      </p>
+      <BandeauMaquette partiel />
     </div>
   );
 }

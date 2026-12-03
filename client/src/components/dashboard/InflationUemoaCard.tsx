@@ -114,7 +114,7 @@ export function InflationUemoaCard() {
       </div>
 
       <p className="mt-3 text-xs text-muted-foreground">
-        ✅ Données réelles de la BCEAO, par son portail EDEN — contrairement
+        ✅ Données réelles de la BCEAO, par son portail EDEN · contrairement
         aux autres blocs de cette page. Une valeur négative est une baisse
         des prix, pas une erreur : plusieurs États de l’Union sont en
         déflation sur la période.

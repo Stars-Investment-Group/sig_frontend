@@ -15,6 +15,7 @@ import {
 } from "@/data/calendar";
 import { useCalendarEvents } from "@/api/calendar";
 import { sourceAttr } from "@/api/useApiData";
+import { BandeauMaquette } from "@/components/common/BandeauMaquette";
 
 /* =========================================================================
  * Calendar — Calendrier des publications & événements macroéconomiques.
@@ -312,9 +313,7 @@ export function CalendarPage() {
         </div>
       )}
 
-      <p className="text-xs text-muted-foreground">
-        ⚠️ Données illustratives de maquette — remplacées par les données gouvernées du pipeline (spec §H).
-      </p>
+      <BandeauMaquette />
     </div>
   );
 }

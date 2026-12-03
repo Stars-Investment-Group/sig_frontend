@@ -53,7 +53,7 @@ export function QualitativeTab({ profile }: { profile: CountryProfile }) {
       label: "Growth Outlook",
       value: grade(pillarScore(profile, "macroStrength"), ["Strong", "Modéré", "Fragile"]),
       score: pillarScore(profile, "macroStrength"),
-      detail: `${metrics.growth.toFixed(1)}% — régime ${regime.regime.toLowerCase()}.`,
+      detail: `${metrics.growth.toFixed(1)}%, régime ${regime.regime.toLowerCase()}.`,
     },
     {
       label: "Policy Credibility",
@@ -202,7 +202,7 @@ export function QualitativeTab({ profile }: { profile: CountryProfile }) {
       {/* ===== 3. Country Architecture ===== */}
       <SectionCard
         title={numbered(3, "Country Architecture")}
-        subtitle="Modèle économique structurel — des dotations aux résultats"
+        subtitle="Modèle économique structurel · des dotations aux résultats"
       >
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           <div className="xl:col-span-2">
@@ -803,7 +803,7 @@ function buildDependencies(profile: CountryProfile) {
     {
       label: "Financement du déficit",
       impact: impactOf(fiscal),
-      mitigation: `Solde à ${metrics.fiscalBalance.toFixed(1)}% du PIB — ${grade(fiscal, [
+      mitigation: `Solde à ${metrics.fiscalBalance.toFixed(1)}% du PIB, ${grade(fiscal, [
         "accès au marché préservé",
         "recours accru au marché régional",
         "dépendance aux bailleurs",
@@ -895,7 +895,7 @@ function buildInvestorImplications(profile: CountryProfile) {
       Icon: ShieldAlert,
       profile: "Gestion des risques",
       context: "Suivi du risque pays dans le portefeuille.",
-      implication: `Score de risque ${metrics.riskScore}/100, momentum ${regime.momentum.toLowerCase()} — ajuster les couvertures en conséquence.`,
+      implication: `Score de risque ${metrics.riskScore}/100, momentum ${regime.momentum.toLowerCase()}, ajuster les couvertures en conséquence.`,
     },
   ];
 }

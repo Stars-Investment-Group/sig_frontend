@@ -885,7 +885,7 @@ function buildSignalJournal(profile: CountryProfile) {
         const favorable = INDICATOR_POLARITY[indicator.code] === "lowerBetter" ? !rising : rising;
         entries.push({
           period: history[i].period,
-          signal: `${indicator.name} — inflexion ${rising ? "haussière" : "baissière"}`,
+          signal: `${indicator.name} · inflexion ${rising ? "haussière" : "baissière"}`,
           category: indicator.category,
           impact: round2(d1),
           favorable,

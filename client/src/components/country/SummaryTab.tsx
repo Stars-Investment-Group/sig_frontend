@@ -211,7 +211,7 @@ export function SummaryTab({ profile }: { profile: CountryProfile }) {
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <SectionCard
           title="Strategic Sectors & Value Chains"
-          subtitle="Fixture Côte d'Ivoire — en attente du module sectoriel"
+          subtitle="Fixture Côte d'Ivoire · en attente du module sectoriel"
           className="lg:col-span-2"
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -287,7 +287,7 @@ export function SummaryTab({ profile }: { profile: CountryProfile }) {
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <SectionCard
           title="Policy & Events Timeline"
-          subtitle="Fixture — en attente du module 9"
+          subtitle="Fixture · en attente du module 9"
           className="lg:col-span-1"
         >
           <ol className="relative space-y-4 border-l border-border pl-4">
@@ -316,7 +316,7 @@ export function SummaryTab({ profile }: { profile: CountryProfile }) {
 
         <SectionCard
           title="Aperçu de marché"
-          subtitle="Fixture — alimenté par le produit marchés/portefeuille"
+          subtitle="Fixture · alimenté par le produit marchés/portefeuille"
           className="lg:col-span-2"
         >
           <div className="overflow-x-auto">
@@ -456,7 +456,7 @@ function buildWhatMatters(profile: CountryProfile): string[] {
   const { rating, regime, metrics } = profile;
   return [
     `Trajectoire de politique monétaire : orientation ${regime.policyStance.toLowerCase()}, taux directeur à ${metrics.policyRate.toFixed(2)}%.`,
-    `${rating.negativeDrivers[0]?.label ?? "Profil de risque"} — ${rating.negativeDrivers[0]?.rationale ?? "principal frein à la notation."}`,
+    `${rating.negativeDrivers[0]?.label ?? "Profil de risque"}, ${rating.negativeDrivers[0]?.rationale ?? "principal frein à la notation."}`,
     `Déclencheur de révision haussière : ${rating.upgradeTriggers[0] ?? "à définir"}.`,
     `Point de vigilance : ${rating.downgradeTriggers[0] ?? "à définir"}.`,
   ];

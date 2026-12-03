@@ -15,6 +15,7 @@ import { getCountryProfile } from "@/data/countryProfile";
 import { useUniverseSources } from "@/api/universeSources";
 import { sourceAttr } from "@/api/useApiData";
 import type { ProfileSources } from "@/data/countryProfile";
+import { BandeauMaquette } from "@/components/common/BandeauMaquette";
 
 /* =========================================================================
  * Screener — Filtre avancé multi-critères sur les pays.
@@ -325,7 +326,7 @@ export function ScreenerPage() {
               <p className="text-xs text-muted-foreground">
                 {selected.length === 0
                   ? `Sélectionnez 2 à ${MAX_COMPARE} pays à comparer`
-                  : `${selected.length} sélectionné${selected.length > 1 ? "s" : ""}${selected.length >= MAX_COMPARE ? " — maximum atteint" : ""}`}
+                  : `${selected.length} sélectionné${selected.length > 1 ? "s" : ""}${selected.length >= MAX_COMPARE ? ", maximum atteint" : ""}`}
               </p>
               {selected.length >= 2 ? (
                 <Link
@@ -420,9 +421,7 @@ export function ScreenerPage() {
         </div>
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        ⚠️ Données illustratives de maquette — remplacées par les données gouvernées du pipeline (spec §H).
-      </p>
+      <BandeauMaquette />
     </div>
   );
 }

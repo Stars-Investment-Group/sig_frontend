@@ -152,7 +152,7 @@ export function DataExplorerPage() {
       unit: "%",
       source: "IMF - WEO",
       ...row,
-      ...(includeFootnotes ? { footnote: "Valeurs de démonstration — jeu statique." } : {}),
+      ...(includeFootnotes ? { footnote: "Valeurs de démonstration, jeu statique." } : {}),
     }));
   };
 
@@ -569,7 +569,7 @@ export function DataExplorerPage() {
         <div className={SECTION_PADDING}>
           <H>Historique des révisions</H>
           <p className="mt-1 text-xs text-muted-foreground">
-            Dernière période : {latest?.year ?? "n/d"} — comment la valeur a changé d&apos;un
+            Dernière période : {latest?.year ?? "n/d"}, comment la valeur a changé d&apos;un
             millésime à l&apos;autre.
           </p>
           <table className="mt-3 w-full text-sm">

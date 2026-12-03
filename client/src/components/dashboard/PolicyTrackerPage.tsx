@@ -12,6 +12,7 @@ import { useCentralBanks, usePolicyActions } from "@/api/policy";
 import { sourceAttr } from "@/api/useApiData";
 import { DetailPrive } from "@/auth/Gate";
 import { TauxUmoaCard } from "@/components/dashboard/TauxUmoaCard";
+import { BandeauMaquette } from "@/components/common/BandeauMaquette";
 
 /* =========================================================================
  * Policy Tracker — Suivi des décisions de politique économique & monétaire.
@@ -210,9 +211,7 @@ export function PolicyTrackerPage() {
         </span>
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        ⚠️ Données illustratives de maquette — remplacées par les données gouvernées du pipeline (spec §H).
-      </p>
+      <BandeauMaquette partiel />
     </div>
   );
 }

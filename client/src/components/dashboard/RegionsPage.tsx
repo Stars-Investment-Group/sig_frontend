@@ -120,7 +120,7 @@ export function RegionsPage() {
            du document — le bloc est l'aperçu, la ligne de pays le détail. */}
       <DetailPrive
         quoi="Le détail pays par pays"
-        detail="Les cinq blocs régionaux ci-dessus restent consultables librement. Le classement des 24 pays — régime, niveau de risque et statut de surveillance — demande un compte."
+        detail="Les cinq blocs régionaux ci-dessus restent consultables librement. Le classement des 24 pays (régime, niveau de risque et statut de surveillance) demande un compte."
       >
       <section className="card-surface p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

@@ -134,7 +134,7 @@ export function FinancesUemoaCard() {
       </div>
 
       <p className="mt-3 text-xs text-muted-foreground">
-        ✅ Données réelles des bulletins trimestriels d’UMOA-Titres —
+        ✅ Données réelles des bulletins trimestriels d’UMOA-Titres,
         contrairement aux autres blocs de cette page. Le solde est en % du
         PIB, recettes et dépenses en milliards de FCFA. La couleur marque le{" "}
         <strong className="font-medium text-foreground">

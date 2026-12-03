@@ -482,7 +482,7 @@ export default function AppLayout({
               aria-label={
                 aUnCompte
                   ? `${unreadAlerts} alertes non lues`
-                  : "Alertes — réservé aux titulaires d'un compte"
+                  : "Alertes · réservé aux titulaires d'un compte"
               }
               className="relative rounded-md p-1 text-muted-foreground hover:text-foreground"
             >

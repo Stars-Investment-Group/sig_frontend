@@ -637,8 +637,8 @@ const OUTLOOK_BY_MOMENTUM: Record<MacroRegime["momentum"], CountryRating["outloo
 
 const WATCH_BY_STATUS: Record<Country["status"], string | null> = {
   stable: null,
-  watch: "On Watch — Negative",
-  risk: "Under Review — Negative",
+  watch: "On Watch · Negative",
+  risk: "Under Review · Negative",
 };
 
 /** Justification par pilier : côté favorable, puis côté défavorable. */

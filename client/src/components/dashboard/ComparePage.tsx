@@ -317,7 +317,7 @@ export function ComparePage() {
       {/* ===== Heatmap de comparaison ===== */}
       <SectionCard
         title="Comparison Heatmap"
-        subtitle="Scores normalisés de 0 à 100 sur l'univers couvert — 100 = le plus favorable"
+        subtitle="Scores normalisés de 0 à 100 sur l'univers couvert, 100 = le plus favorable"
         action={
           <span className="flex items-center gap-2 text-[11px] text-muted-foreground">
             Moins bon
@@ -330,7 +330,7 @@ export function ComparePage() {
         <p className="mt-2 text-[11px] text-muted-foreground">
           Les scores sont normalisés sur <strong>l&apos;univers couvert</strong>, pas sur la
           sélection : ils ne bougent pas quand on ajoute ou retire un pays. Le z-score de la table
-          détaillée, lui, reste relatif à la sélection — c&apos;est ce qui en fait une mesure
+          détaillée, lui, reste relatif à la sélection, c&apos;est ce qui en fait une mesure
           d&apos;écart au groupe.
         </p>
         <KeyTakeaway tone={leader ? "positive" : "neutral"}>
@@ -385,7 +385,7 @@ export function ComparePage() {
       {/* ===== 8. Secteurs stratégiques ===== */}
       <SectionCard
         title="Strategic Sectors Comparison"
-        subtitle="Scores 0-100, ancrés sur le pilier d'opportunité structurelle — en attente d'un module sectoriel"
+        subtitle="Scores 0-100, ancrés sur le pilier d'opportunité structurelle, en attente d'un module sectoriel"
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {sectors.map((sector) => {
@@ -582,7 +582,7 @@ function ComparisonGrid({ comparison }: { comparison: ReturnType<typeof buildCom
                               "rounded-md px-1.5 py-1.5 text-center text-[11px] font-semibold tabular-nums",
                               bandFor(cell.score)
                             )}
-                            title={`${row.metric.label} : ${cell.raw.toFixed(1)}${row.metric.unit} — rang ${cell.rank}`}
+                            title={`${row.metric.label} : ${cell.raw.toFixed(1)}${row.metric.unit}, rang ${cell.rank}`}
                           >
                             {cell.score}
                           </div>

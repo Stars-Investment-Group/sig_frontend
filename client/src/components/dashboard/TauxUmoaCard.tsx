@@ -67,7 +67,7 @@ export function TauxUmoaCard() {
   return (
     <SectionCard
       title="Taux directeurs et marché monétaire"
-      subtitle={`Source BCEAO — marché de l'Union arrêté à la ${quand(arreteMarche)}`}
+      subtitle={`Source BCEAO · marché de l'Union arrêté à la ${quand(arreteMarche)}`}
       {...sourceAttr(fromApi)}
     >
       <SubHeading className="mb-2">Taux décidés</SubHeading>
@@ -156,7 +156,7 @@ export function TauxUmoaCard() {
       </div>
 
       <p className="mt-3 text-xs text-muted-foreground">
-        ✅ Données réelles de la BCEAO, par son portail EDEN — contrairement
+        ✅ Données réelles de la BCEAO, par son portail EDEN · contrairement
         aux autres blocs de cette page. La ligne de l’Union est le{" "}
         <strong className="font-medium text-foreground">
           guichet de prêt marginal

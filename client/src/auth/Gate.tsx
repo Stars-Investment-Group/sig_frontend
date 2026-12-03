@@ -315,7 +315,7 @@ export function DetailPrive({ quoi, detail, children }: DetailPriveProps) {
       </h3>
       <p className="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground">
         {detail ??
-          "Le reste de la page reste librement consultable. Connectez-vous pour ouvrir ce détail — vous serez ramené ici."}
+          "Le reste de la page reste librement consultable. Connectez-vous pour ouvrir ce détail, vous serez ramené ici."}
       </p>
       {/* Une fenetre plutot qu'une redirection. C'est le gain principal du
           niveau B : la page reste montee derriere, et a la fermeture ce

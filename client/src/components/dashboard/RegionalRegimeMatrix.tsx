@@ -53,7 +53,7 @@ export function RegionalRegimeMatrix() {
       <div className="mb-4">
         <h2 className="text-base font-semibold text-foreground">{t("matrix.title")}</h2>
         <p className="text-xs text-muted-foreground">
-          Score de risque 0-100 par région — une valeur basse est favorable
+          Score de risque 0-100 par région, une valeur basse est favorable
         </p>
       </div>
 

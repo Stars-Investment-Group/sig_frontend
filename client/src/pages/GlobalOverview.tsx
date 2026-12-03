@@ -16,6 +16,7 @@ import { useGlobalKpis } from "@/api/overview";
 import { sourceAttr } from "@/api/useApiData";
 import { DATA_AS_OF } from "@/data/mockData";
 import { useI18n } from "@/lib/i18n";
+import { BandeauMaquette } from "@/components/common/BandeauMaquette";
 
 /**
  * Global Overview — planche P1 des maquettes.
@@ -121,10 +122,7 @@ export default function GlobalOverview() {
       {/* ===== Rangee 7 — Alertes, confiance, mode d'emploi ===== */}
       <DashboardFooter />
 
-      <p className="pb-2 text-xs text-muted-foreground">
-        ⚠️ Données illustratives de maquette. Les valeurs dynamiques seront injectées par le
-        pipeline de données (source, millésime et qualité conformément à la spec §H).
-      </p>
+      <BandeauMaquette className="pb-2" />
     </div>
   );
 }
