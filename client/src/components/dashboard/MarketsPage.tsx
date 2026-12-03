@@ -177,7 +177,7 @@ export function MarketsPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <SectionCard
           title="Taux souverains de référence"
-          subtitle="Rendements mondiaux et spread ivoirien — données de maquette"
+          subtitle="Rendements souverains à 10 ans — États-Unis, Allemagne, Japon, Italie"
           className="lg:col-span-2"
         >
           <table className="w-full text-sm">

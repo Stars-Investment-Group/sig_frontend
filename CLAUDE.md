@@ -526,6 +526,68 @@ the `XS` ISIN written into `instrument_name` — and touches nothing else.
 > before accepting it. Anything reading this table must not clamp or reject
 > such values as outliers: they are the signal.
 
+#### The curve is injected, and `take: 100` is now the constraint (2026-12-03)
+
+`scripts/injecte-courbes.mjs` wrote the 122 points of the 2026-11-20 reading
+into `sovereign_yields`, both rates per maturity: `yield_rate` is the smoothed
+curve, `zero_coupon_rate` the zero-coupon rate as published. Keeping both is
+the product owner's decision — UMOA-Titres shows them side by side and neither
+follows from the other — and it is the whole reason the column was asked for.
+**148 rows now, 122 with a zero-coupon rate, every value re-read and compared
+against the file: 0 discrepancies.** Undo is one statement:
+`DELETE FROM sovereign_yields WHERE instrument_name LIKE 'UMOA-Titres %'`.
+
+- **Only the latest reading goes in.** The 402 readings since 2018-12-31 are
+  about 49 000 points, and `/markets/yields` returns the table with no
+  pagination. Same reasoning as the Eurobonds' latest quarter.
+- **The `UMOA-Titres ` prefix is what makes the injector idempotent.** The
+  table has neither a unique key nor a `source` column, so re-running means
+  deleting its own rows first — and it now holds **three unrelated families**:
+  4 fabricated world benchmarks, 22 measured Eurobonds (ISIN `XS…`), and the
+  curve. The reader used to name its rows `Rendement 3 mois BEN`, which was
+  dangerous: the fabricated rows are `Rendement 10Y Allemagne`, so a cleanup
+  on `Rendement` would have swept them. The injector also counts the survivors
+  and aborts if the figure does not match.
+
+> **The injection broke the reference block, and the cause is worth knowing.**
+> `getYields` is `take: 100`, hard-coded, ordered by `period desc`. The curve's
+> points are both the most recent (2026-11-20 against the Eurobonds'
+> 2026-09-30) and the most numerous, so they fill all hundred places by
+> themselves: **the unfiltered route returns 100 curve rows and zero reference
+> rows.** Measured, not predicted. The card did not go blank only because the
+> hook treats "no reference row left" as an absence and falls back — which is
+> what that contract is for.
+>
+> `fetchYields` now asks `?maturity=10Y`. That is the one filter of the two the
+> route offers that separates the three families cleanly: references carry
+> `10Y`, Eurobonds a year (`2041`), the curve a term (`3 mois`, `10 ans`). No
+> collision is possible.
+
+**Consequence to state rather than hide: `CourbeTauxCard` still cannot read the
+API.** Selecting the curve needs the *unfiltered* request, which truncates it
+to 100 of 122 points — a curve silently missing tenors is worse than a
+fixture. Eight `?countryCode=` requests would fit under the cap but cost eight
+round trips at 0.5–0.8 s from West Africa. So the card keeps its generated
+fallback, which holds exactly the same figures, until the route can return the
+whole set. **The ask is small: a `limit` parameter on `/markets/yields`, or a
+column saying which family a row belongs to.** While the limit is hard-coded,
+it is the limit that decides what the screen sees, and nobody is told.
+
+Two smaller findings from the same read:
+
+- **`getYields` converts two of its three decimals.** It maps `yieldRate` and
+  `changeBps` through `Number()` and leaves `zeroCouponRate` to Prisma, which
+  serialises `Decimal` as a **string**. The front's `toNumber` handles it, but
+  the route's payload is inconsistent with itself.
+- **The fabricated `Eurobond Côte d'Ivoire 2032` at 6.30 % was removed from
+  the fixture on 2026-12-03.** Deleting it from the database on 2026-11-29 was
+  not enough: `data/markets.ts` still carried it, so it came back on screen
+  whenever the route was slow, and `seed-neon.mjs` reads that fixture and
+  reinjected it at every seed. The real `CIGV 4.8750 30-Jan-2032` yields
+  5.84 %. The card's subtitle no longer promises an Ivorian spread it does not
+  show; the eleven measured Ivorian Eurobonds are in the table and are waiting
+  for a card of their own.
+
 **`sovereign_yields` gained `zero_coupon_rate` on 2026-12-01** (`DECIMAL(10,4)`,
 nullable), the column that was asked of the backend team. It reaches the front
 already: `/markets/yields` does a `findMany` with no `select`, so the whole

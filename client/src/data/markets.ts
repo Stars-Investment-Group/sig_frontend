@@ -182,7 +182,17 @@ export const BONDS: YieldRow[] = [
   { label: "Rendement 10Y Allemagne", countryCode: "EMU", maturity: "10Y", value: "2.42%", change: "+1 bps", up: true },
   { label: "Rendement 10Y Japon", countryCode: "JPN", maturity: "10Y", value: "0.95%", change: "0 bps", up: false },
   { label: "Rendement 10Y Italie", countryCode: "ITA", maturity: "10Y", value: "3.58%", change: "-4 bps", up: false },
-  { label: "Eurobond Côte d'Ivoire 2032", countryCode: "CIV", maturity: "2032", value: "6.30%", change: "-8 bps", up: false },
+  // « Eurobond Côte d'Ivoire 2032 » a 6,30 % a ete **retire le 2026-12-03**.
+  //
+  // Ce chiffre etait fabrique, et il avait deja ete supprime de la base le
+  // 2026-11-29 parce qu'il contredisait le vrai : le `CIGV 4.8750
+  // 30-Jan-2032` cote dans les bulletins rend 5,84 %. Le laisser ici le
+  // remettait a l'ecran des que la route tardait — et `seed-neon.mjs`, qui
+  // lit cette fixture, le reinjectait en base a chaque amorcage.
+  //
+  // Les onze eurobonds ivoiriens mesures sont en base et n'ont pas leur place
+  // dans cette carte, qui compare des references mondiales a dix ans. Ils
+  // attendent la leur, avec leur courbe par maturite.
 ];
 
 /* ----------------------------------------------------- conditions de marche */

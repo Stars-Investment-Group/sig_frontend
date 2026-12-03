@@ -340,7 +340,19 @@ def main(dossier, sortie=None):
             bps = round((p["apresLissage"] - ancien) * 100)
         courbe.append(
             {
-                "instrumentName": f"Rendement {p['maturity']} {p['countryCode']}",
+                # Le prefixe « UMOA-Titres » n'est pas cosmetique : c'est le
+                # seul moyen pour l'injecteur de reconnaitre **ses** lignes
+                # dans `sovereign_yields`, qui n'a ni cle unique ni colonne
+                # de source. Il doit donc les supprimer avant de reecrire, et
+                # ne surtout pas emporter les autres.
+                #
+                # « Rendement … » etait le nom precedent, et il etait
+                # dangereux : les quatre taux etrangers fabriques de la table
+                # s'appellent « Rendement 10Y Allemagne », « Rendement 10Y
+                # Japon »… Un nettoyage par prefixe « Rendement » les aurait
+                # effaces. C'est la meme faute que l'injecteur d'eurobonds a
+                # evitee en s'ancrant sur l'ISIN plutot que sur un `contains`.
+                "instrumentName": f"UMOA-Titres {p['maturity']} {p['countryCode']}",
                 "countryCode": p["countryCode"],
                 "maturity": p["maturity"],
                 "yieldRate": p["apresLissage"],

@@ -68,8 +68,29 @@ interface WireYield {
   instrumentName: string;
   maturity: string | null;
   yieldRate: unknown;
+  /**
+   * Le taux zero coupon, colonne ajoutee par le backend le 2026-12-01.
+   *
+   * Nulle sur les eurobonds et sur les quatre taux etrangers : seule la
+   * courbe UMOA-Titres en porte un, parce qu'elle est la seule publiee avec
+   * ses deux taux. Ce bloc-ci n'en affiche aucun — il est la pour que le
+   * type dise la verite sur ce que la route rend.
+   */
+  zeroCouponRate: unknown;
   changeBps: unknown;
 }
+
+/**
+ * Le prefixe des lignes de la courbe UMOA-Titres dans `sovereign_yields`.
+ *
+ * `scripts/injecte-courbes.mjs` le pose, et c'est le seul moyen de distinguer
+ * les trois familles de cette table, qui n'a ni cle unique ni colonne de
+ * source : 22 eurobonds a ISIN `XS…`, 4 taux etrangers fabriques nommes
+ * « Rendement 10Y … », et les 122 points de la courbe. Si le prefixe change
+ * cote script, il change ici — c'est la fragilite de la jointure par nom, et
+ * elle disparaitra le jour ou la table portera un code d'instrument.
+ */
+const COURBE_UMOA_PREFIXE = "UMOA-Titres ";
 
 interface WireCondition {
   indicatorCode: string;
@@ -172,8 +193,33 @@ export function useMarketIndices(): ApiData<Marches> {
 
 /* --------------------------------------------------------------------- taux */
 
+/**
+ * Les quatre rendements de reference mondiaux, et eux seuls.
+ *
+ * `?maturity=10Y` n'est pas une optimisation, c'est ce qui rend la carte
+ * possible. `sovereign_yields` porte desormais **trois familles sans rapport**
+ * — 4 references mondiales, 22 eurobonds UEMOA mesures, 122 points de la
+ * courbe UMOA-Titres — et `getYields` prend `take: 100` en dur, trie par
+ * `period desc`. Les points de la courbe etant les plus recents **et** les
+ * plus nombreux, ils remplissent les cent places a eux seuls : sans filtre,
+ * la route rend 100 lignes de courbe et **zero** ligne de reference. Mesure
+ * du 2026-12-03, apres l'injection de la courbe.
+ *
+ * `maturity` est le seul des deux filtres de la route qui separe proprement
+ * les trois familles : les references portent « 10Y », les eurobonds une
+ * annee (« 2041 »), la courbe un terme (« 3 mois », « 10 ans »). Aucune
+ * collision possible.
+ *
+ * A demander au backend, parce que le filtre ne fait que contourner : un
+ * parametre de limite, ou une colonne qui dise de quelle famille une ligne
+ * releve. Tant que la limite est codee en dur, c'est elle qui decide ce que
+ * l'ecran voit, et personne ne le sait.
+ */
 async function fetchYields(): Promise<WireYield[]> {
-  const body = await apiFetch<{ data?: WireYield[] } | WireYield[]>("/markets/yields");
+  const body = await apiFetch<{ data?: WireYield[] } | WireYield[]>(
+    "/markets/yields",
+    { query: { maturity: "10Y" } }
+  );
   return Array.isArray(body) ? body : body.data ?? [];
 }
 
@@ -197,12 +243,26 @@ export function useSovereignYields(): ApiData<YieldRow[]> {
   );
 
   const lignes = useMemo<YieldRow[]>(() => {
-    if (data.length === 0) return BONDS;
+    // La courbe UMOA-Titres vit dans la meme table, et ce bloc rend **toutes**
+    // les lignes qu'il recoit, sans decoupe : laisser passer ses 122 points
+    // afficherait 148 lignes dans une carte dessinee pour cinq. Ils sont donc
+    // ecartes ici, pas limites par un `slice` — une troncature choisirait
+    // arbitrairement lesquelles montrer, alors que ces points n'ont tout
+    // simplement pas leur place dans une liste de rendements de reference.
+    // `CourbeTauxCard`, plus bas sur la meme page, est leur carte.
+    const references = data.filter(
+      (w) => !w.instrumentName.startsWith(COURBE_UMOA_PREFIXE)
+    );
+
+    // Longueur nulle vaut absence — et apres le filtre, pas avant : une table
+    // qui ne contiendrait plus que la courbe laisserait `data.length` a 122 et
+    // viderait la carte en silence.
+    if (references.length === 0) return BONDS;
 
     const parNom = new Map(BONDS.map((b) => [b.label, b]));
     const rang = new Map(BONDS.map((b, i) => [b.label, i]));
 
-    return data
+    return references
       .map((w) => {
         const repli = parNom.get(w.instrumentName);
         const taux = toNumber(w.yieldRate);
@@ -225,7 +285,13 @@ export function useSovereignYields(): ApiData<YieldRow[]> {
       .sort((a, b) => (rang.get(a.label) ?? 999) - (rang.get(b.label) ?? 999));
   }, [data]);
 
-  return { data: lignes, fromApi: fromApi && data.length > 0, error, loading };
+  // `fromApi` suit les lignes **retenues**. Sans cela, une table ne portant
+  // que la courbe annoncerait `api` au-dessus des cinq references de la
+  // fixture — exactement le mensonge que `data-source` existe pour empecher.
+  const retenues = data.filter(
+    (w) => !w.instrumentName.startsWith(COURBE_UMOA_PREFIXE)
+  ).length;
+  return { data: lignes, fromApi: fromApi && retenues > 0, error, loading };
 }
 
 /* --------------------------------------------------------------- conditions */
