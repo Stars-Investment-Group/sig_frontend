@@ -15,7 +15,9 @@ import {
   meRequest,
   refreshRequest,
   registerRequest,
+  fetchAbonnement,
   planOf,
+  type Abonnement,
   type AuthUser,
   type PlanCompte,
   type RegisterInput,
@@ -70,6 +72,17 @@ interface AuthValue {
    * aucune donnee reelle — c'est la meme logique que `gated`.
    */
   plan: PlanCompte;
+  /**
+   * `true` quand l'offre est **etablie**, pas supposee.
+   *
+   * L'abonnement arrive par une seconde requete, apres la session. Entre les
+   * deux, `plan` vaut « gratuit » par defaut — et repondre cela a un abonne
+   * lui afficherait l'offre payante une fraction de seconde sur une page
+   * qu'il a payee. C'est le meme oubli que le troisieme etat de la session,
+   * un cran plus bas : `useAccessFor` rend donc « pending » tant que ceci
+   * est faux, et la grille affiche son squelette.
+   */
+  planConnu: boolean;
   /** `true` des que le cloisonnement doit etre applique (donc hors demo). */
   gated: boolean;
   login(email: string, password: string): Promise<void>;
@@ -105,6 +118,16 @@ function writeStored(token: string | null): void {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
+  /**
+   * L'abonnement du compte, lu par `GET /subscriptions/me`.
+   *
+   * Il vit ici et non dans React Query parce que le cloisonnement des pages
+   * en depend : une requete qui se recharge en arriere-plan ferait clignoter
+   * une page de niveau D entre « ouverte » et « payante ». Un etat, pose une
+   * fois par session, ne clignote pas.
+   */
+  const [abonnement, setAbonnement] = useState<Abonnement | null>(null);
+  const [planConnu, setPlanConnu] = useState(false);
   const [status, setStatus] = useState<AuthStatus>(() => {
     if (!USE_API) return "offline";
     return readStored() ? "loading" : "anonymous";
@@ -129,6 +152,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAccessToken(null);
     writeStored(null);
     setUser(null);
+    setAbonnement(null);
+    setPlanConnu(false);
     setStatus("anonymous");
     // Sans cela, les reponses obtenues avec le jeton resteraient en cache et
     // la page suivante afficherait, sous un bandeau « non connecte », les
@@ -149,6 +174,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     clearTimer();
     setAccessToken(null);
     setUser(null);
+    // L'offre est oubliee elle aussi : le jeton d'acces vient de partir, donc
+    // l'abonnement d'un utilisateur dont la session reprendra n'est plus
+    // verifiable. Le garder ouvrirait une page vendue sur une session coupee.
+    setAbonnement(null);
+    setPlanConnu(false);
     setStatus("anonymous");
   }, [clearTimer]);
 
@@ -246,6 +276,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // qu'au montage.
   }, [renew, endSession]);
 
+  /* ------------------------------------------------------- l'abonnement */
+
+  /**
+   * Lit l'offre du compte des que la session est ouverte.
+   *
+   * **Un seul endroit pour trois chemins.** La session s'ouvre par
+   * `login`, par `register` ou par la reprise au chargement de la page ; cet
+   * effet est declenche par le *resultat* — `status` passe a
+   * « authenticated » — et non par chacune des trois causes. Poser la requete
+   * dans les trois fonctions aurait laisse le quatrieme chemin, celui qu'on
+   * ajoute six mois plus tard, sans abonnement et donc sans page D.
+   *
+   * **Un echec n'est pas une absence.** Si la route tombe, `planConnu` passe
+   * quand meme a `true` avec un abonnement nul : le compte est traite comme
+   * gratuit et voit l'offre. Rester « pending » serait pire — la page
+   * afficherait son squelette indefiniment, sans rien dire. Et accorder le
+   * benefice du doute ouvrirait du contenu vendu sur une simple panne
+   * reseau. Un 401 est deja rattrape par `apiFetch`, qui renouvelle le jeton
+   * et rejoue la requete une fois.
+   */
+  useEffect(() => {
+    if (!USE_API) return;
+    if (status !== "authenticated" || !user) return;
+
+    let annule = false;
+    void (async () => {
+      try {
+        const a = await fetchAbonnement();
+        if (annule) return;
+        setAbonnement(a);
+      } catch {
+        if (annule) return;
+        setAbonnement(null);
+      } finally {
+        if (!annule) setPlanConnu(true);
+      }
+    })();
+
+    return () => {
+      annule = true;
+    };
+  }, [status, user?.id]);
+
   useEffect(() => clearTimer, [clearTimer]);
 
   /* ------------------------------------------------------------ actions */
@@ -289,13 +362,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       status,
       user,
-      plan: status === "offline" ? "pro" : planOf(user),
+      plan: status === "offline" ? "pro" : planOf(user, abonnement),
+      // Hors ligne il n'y a pas d'abonnement a attendre : l'offre est connue
+      // d'emblee, et faire patienter la demonstration n'aurait aucun sens.
+      planConnu: status === "offline" ? true : planConnu,
       gated: status !== "offline",
       login,
       register,
       logout,
     }),
-    [status, user, login, register, logout]
+    [status, user, abonnement, planConnu, login, register, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -361,7 +437,7 @@ export function useIsPro(): boolean {
 export function useAccessFor(
   level: AccessLevel
 ): "granted" | "locked" | "upgrade" | "pending" {
-  const { status, plan } = useAuth();
+  const { status, plan, planConnu } = useAuth();
 
   // Hors ligne : ni compte ni abonnement possibles, et aucune donnee reelle
   // a couvrir. Tout s'ouvre, comme pour `useHasAccount`.
@@ -375,6 +451,11 @@ export function useAccessFor(
   // Le compte d'abord, l'offre ensuite — l'ordre compte : proposer
   // l'abonnement a un anonyme lui cacherait qu'il doit d'abord s'inscrire.
   if (status !== "authenticated") return "locked";
+
+  // L'offre arrive apres la session. Tant qu'elle n'est pas etablie, un
+  // abonne verrait l'ecran de vente de la page qu'il a payee — bref, mais
+  // faux. On attend, comme on attend la session elle-meme.
+  if (level === "D" && !planConnu) return "pending";
   if (level === "D" && plan !== "pro") return "upgrade";
   return "granted";
 }

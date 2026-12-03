@@ -170,36 +170,107 @@ export function displayNameOf(user: AuthUser): string {
 }
 
 /* =========================================================================
+ * L'abonnement — releve sur le backend le 2026-12-03.
+ *
+ * Il existe enfin. Le backend a ajoute une **table** `subscriptions` plutot
+ * que des colonnes sur `User`, et c'est le bon choix : un abonnement a une
+ * date de debut, une date de fin et un statut qui changent dans le temps,
+ * donc un compte en a *plusieurs* au fil de sa vie. Un champ `plan` sur
+ * `User` aurait ecrase l'historique a chaque renouvellement.
+ *
+ *   GET /subscriptions/me          -> l'abonnement actif, ou FREE
+ *   GET /subscriptions/me/history  -> { total, subscriptions[] }
+ *
+ * Les deux demandent le jeton. La premiere ne renvoie **jamais** 404 : sans
+ * abonnement actif elle repond `hasActiveSubscription: false` avec
+ * `plan: "FREE"`, un statut synthetise qui n'est pas dans l'enum de la base
+ * (`PENDING | ACTIVE | EXPIRED | CANCELED`). D'ou le `| "FREE"` ci-dessous :
+ * le type suit ce que la route rend, pas ce que la colonne stocke.
+ *
+ * Le service filtre deja sur le statut `ACTIVE` **et** sur la fenetre de
+ * dates, donc un abonnement expire hier ne remonte pas. Rien a re-verifier
+ * cote ecran : l'horloge qui compte est celle du serveur, pas celle du
+ * poste, et un poste mal regle ne doit pas pouvoir ouvrir une page vendue.
+ * ========================================================================= */
+
+/** Les quatre offres de la base. `FREE` est aussi la reponse « aucune ». */
+export type PlanAbonnement = "FREE" | "BASIC" | "PREMIUM" | "ENTERPRISE";
+
+/** Les statuts de la base, plus `FREE` que la route synthetise. */
+export type StatutAbonnement =
+  | "PENDING"
+  | "ACTIVE"
+  | "EXPIRED"
+  | "CANCELED"
+  | "FREE";
+
+export interface LigneAbonnement {
+  id: string;
+  userId: string;
+  plan: PlanAbonnement;
+  status: Exclude<StatutAbonnement, "FREE">;
+  startDate: string | null;
+  endDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Abonnement {
+  hasActiveSubscription: boolean;
+  plan: PlanAbonnement;
+  status: StatutAbonnement;
+  subscription: LigneAbonnement | null;
+}
+
+/** L'abonnement actif du compte courant. Demande le jeton. */
+export async function fetchAbonnement(): Promise<Abonnement> {
+  return apiFetch<Abonnement>("/subscriptions/me");
+}
+
+export interface HistoriqueAbonnement {
+  total: number;
+  subscriptions: LigneAbonnement[];
+}
+
+/** Tout l'historique des abonnements du compte courant. Demande le jeton. */
+export async function fetchHistoriqueAbonnement(): Promise<HistoriqueAbonnement> {
+  return apiFetch<HistoriqueAbonnement>("/subscriptions/me/history");
+}
+
+/* =========================================================================
  * L'offre d'un compte — le seul endroit ou le niveau D se decide.
  *
- * Releve dans `prisma/schema.prisma` le 2026-11-23 : le modele `User` n'a
- * **aucun champ d'abonnement**. Il a un `role` (`RoleUser` = USER | ADMIN |
- * ANALYSTE), que `/auth/login`, `/auth/register` et `/auth/me` renvoient
- * bien, et que le JWT porte. Mais ces trois valeurs decrivent **l'equipe**,
- * pas l'offre vendue : un ANALYSTE est un analyste de SIG, pas un client
- * payant, et `register()` force `RoleUser.USER` en dur pour tout le monde.
+ * Depuis le 2026-12-03 la donnee existe, et l'ordre des deux regles compte :
  *
- * D'ou les deux regles ci-dessous, et la seconde est la seule honnete tant
- * que la donnee manque :
+ *   1. **Un abonnement actif et payant gagne.** C'est la source de verite,
+ *      et c'est le serveur qui tranche : `hasActiveSubscription` est deja le
+ *      resultat du filtre sur le statut et sur la fenetre de dates.
+ *   2. **Sinon, ADMIN et ANALYSTE passent quand meme.** Ces deux roles
+ *      decrivent l'equipe de SIG, pas une offre vendue, et aucun membre de
+ *      l'equipe n'a de ligne dans `subscriptions`. Sans cette seconde regle,
+ *      brancher la premiere aurait **ferme** les pages D a ceux qui les
+ *      construisent.
  *
- *   1. Si le backend expose un jour un champ `plan`, il gagne. La lecture est
- *      defensive — le champ n'existe pas encore dans le type — pour que
- *      l'ajout cote serveur suffise, sans retoucher l'ecran.
- *   2. Sinon, seuls ADMIN et ANALYSTE passent : l'equipe voit tout. Un
- *      compte client, toujours `USER`, est donc **gratuit**, et le restera
- *      jusqu'a ce qu'un champ d'abonnement existe.
+ * `hasActiveSubscription` ne suffit pas seul : une ligne `FREE` au statut
+ * `ACTIVE` le mettrait a `true`. Le plan est donc verifie aussi — un plan
+ * gratuit n'ouvre rien, quel que soit son statut.
  *
- * Consequence a assumer, pas a cacher : aujourd'hui aucun compte cree par
- * inscription ne peut ouvrir une page D. C'est voulu — inventer un abonne
- * reviendrait a ouvrir du contenu vendu a n'importe qui, ce que `access.ts`
- * explique en commentant son defaut.
+ * Consequence a assumer : un compte cree par inscription reste **gratuit**
+ * tant que personne ne lui insere une ligne d'abonnement. Et le controleur
+ * n'expose aucune route de creation — seulement les deux lectures — donc
+ * cette ligne ne peut venir aujourd'hui que de la base ou d'une route
+ * d'administration qui reste a ecrire.
  * ========================================================================= */
-export function planOf(user: AuthUser | null): PlanCompte {
+export function planOf(
+  user: AuthUser | null,
+  abonnement?: Abonnement | null
+): PlanCompte {
   if (!user) return "gratuit";
 
-  const annonce = (user as { plan?: unknown; subscription?: unknown }).plan
-    ?? (user as { subscription?: unknown }).subscription;
-  if (typeof annonce === "string" && /^pro$|^premium$|^abonn/i.test(annonce)) {
+  if (
+    abonnement?.hasActiveSubscription === true &&
+    abonnement.plan !== "FREE"
+  ) {
     return "pro";
   }
 
