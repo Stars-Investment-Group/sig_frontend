@@ -4,6 +4,7 @@ import { useInflationUemoa } from "@/api/bceao";
 import { usePrixUemoa } from "@/api/prix";
 import { sourceAttr } from "@/api/useApiData";
 import { cn } from "@/lib/utils";
+import { MentionMesuree } from "@/components/common/MentionMesuree";
 
 /* =========================================================================
  * D'ou vient la hausse des prix — donnees mesurees.
@@ -164,14 +165,14 @@ export function PrixUemoaCard() {
         </table>
       </div>
 
-      <p className="mt-3 text-xs text-muted-foreground">
-        ✅ Données réelles de la BCEAO, par son portail EDEN. L’écart se lit :{" "}
+      <MentionMesuree>
+        Données réelles de la BCEAO, par son portail EDEN. L’écart se lit :{" "}
         <strong className="font-medium text-foreground">positif</strong>, la
         hausse vient de l’alimentation ou de l’énergie et se résorbera ;{" "}
         <strong className="font-medium text-foreground">proche de zéro</strong>,
         l’inflation est installée et ne passera pas seule. La sous-jacente
         exclut les produits frais et l’énergie.
-      </p>
+      </MentionMesuree>
     </SectionCard>
   );
 }

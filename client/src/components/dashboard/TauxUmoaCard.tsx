@@ -4,6 +4,7 @@ import { Sparkline } from "@/components/dashboard/Sparkline";
 import { useTauxUmoa } from "@/api/taux";
 import { sourceAttr } from "@/api/useApiData";
 import { cn } from "@/lib/utils";
+import { MentionMesuree } from "@/components/common/MentionMesuree";
 
 /* =========================================================================
  * Taux directeurs et marche monetaire de l'UMOA — donnees mesurees.
@@ -155,15 +156,15 @@ export function TauxUmoaCard() {
         </table>
       </div>
 
-      <p className="mt-3 text-xs text-muted-foreground">
-        ✅ Données réelles de la BCEAO, par son portail EDEN · contrairement
+      <MentionMesuree>
+        Données réelles de la BCEAO, par son portail EDEN · contrairement
         aux autres blocs de cette page. La ligne de l’Union est le{" "}
         <strong className="font-medium text-foreground">
           guichet de prêt marginal
         </strong>
         , pas le taux directeur annoncé : cette source porte le marché
         monétaire, pas la décision du Comité de politique monétaire.
-      </p>
+      </MentionMesuree>
     </SectionCard>
   );
 }

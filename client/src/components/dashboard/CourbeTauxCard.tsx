@@ -10,8 +10,10 @@ import {
   Legend,
   type TooltipItem,
 } from "chart.js";
+import "@/lib/chartMotion";
 import { Flag } from "@/components/Flag";
 import { SectionCard } from "@/components/common/SectionCard";
+import { MentionMesuree } from "@/components/common/MentionMesuree";
 import {
   COURBE_ARRETE,
   COURBE_COMPARAISON,
@@ -207,12 +209,12 @@ export function CourbeTauxCard() {
         </table>
       </div>
 
-      <p className="mt-3 text-xs text-muted-foreground">
-        ✅ Données réelles, lues dans les classeurs publiés par UMOA-Titres,
+      <MentionMesuree>
+        Données réelles, lues dans les classeurs publiés par UMOA-Titres,
         contrairement aux autres blocs de cette page, qui restent des données
         de maquette. Une variation à 0 bps signifie que le taux n’a pas bougé
         sur la semaine, ce qui est fréquent sur les maturités peu traitées.
-      </p>
+      </MentionMesuree>
     </SectionCard>
   );
 }

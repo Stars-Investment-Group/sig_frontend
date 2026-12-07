@@ -5,6 +5,7 @@ import { useFinancesUemoa } from "@/api/finances";
 import { sourceAttr } from "@/api/useApiData";
 import { SEUIL_CONVERGENCE } from "@/data/financesUemoa";
 import { cn } from "@/lib/utils";
+import { MentionMesuree } from "@/components/common/MentionMesuree";
 
 /* =========================================================================
  * Finances publiques de l'UEMOA — donnees mesurees.
@@ -133,8 +134,8 @@ export function FinancesUemoaCard() {
         </table>
       </div>
 
-      <p className="mt-3 text-xs text-muted-foreground">
-        ✅ Données réelles des bulletins trimestriels d’UMOA-Titres,
+      <MentionMesuree>
+        Données réelles des bulletins trimestriels d’UMOA-Titres,
         contrairement aux autres blocs de cette page. Le solde est en % du
         PIB, recettes et dépenses en milliards de FCFA. La couleur marque le{" "}
         <strong className="font-medium text-foreground">
@@ -142,7 +143,7 @@ export function FinancesUemoaCard() {
         </strong>{" "}
         de l’UEMOA. Les années 2025 et 2026 existent en projection et sont
         volontairement exclues : une prévision n’est pas une observation.
-      </p>
+      </MentionMesuree>
     </SectionCard>
   );
 }

@@ -11,6 +11,7 @@ import {
   Legend,
   Filler,
 } from "chart.js";
+import "@/lib/chartMotion";
 import type { MacroObservation } from "@shared/schema";
 
 // Enregistrement global des composants Chart.js (une seule fois pour toute l'app)

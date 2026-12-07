@@ -73,7 +73,7 @@ function PageLoader() {
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {[0, 1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-40 animate-pulse rounded-xl border border-border bg-card" />
+          <div key={i} className="h-40 animate-pulse rounded-lg border border-border bg-card" />
         ))}
       </div>
     </div>

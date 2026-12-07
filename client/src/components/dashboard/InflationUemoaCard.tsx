@@ -4,6 +4,7 @@ import { Sparkline } from "@/components/dashboard/Sparkline";
 import { useInflationUemoa } from "@/api/bceao";
 import { sourceAttr } from "@/api/useApiData";
 import { cn } from "@/lib/utils";
+import { MentionMesuree } from "@/components/common/MentionMesuree";
 
 /* =========================================================================
  * L'inflation de l'UEMOA, telle que la BCEAO la publie.
@@ -113,12 +114,12 @@ export function InflationUemoaCard() {
         </table>
       </div>
 
-      <p className="mt-3 text-xs text-muted-foreground">
-        ✅ Données réelles de la BCEAO, par son portail EDEN · contrairement
+      <MentionMesuree>
+        Données réelles de la BCEAO, par son portail EDEN · contrairement
         aux autres blocs de cette page. Une valeur négative est une baisse
         des prix, pas une erreur : plusieurs États de l’Union sont en
         déflation sur la période.
-      </p>
+      </MentionMesuree>
     </SectionCard>
   );
 }

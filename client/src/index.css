@@ -146,7 +146,17 @@
     @apply bg-sidebar-accent font-semibold text-sidebar-accent-foreground;
   }
 
-  /* Cartes système de design commun */
+  /* Cartes système de design commun
+   *
+   * Échelle des arrondis — un niveau par couche, l'intérieur toujours plus
+   * petit que son conteneur :
+   *   rounded-2xl (16 px)  fenêtres flottantes (connexion), seules à la dépasser
+   *   rounded-lg  (8 px)   cartes de page, squelettes de chargement, panneaux
+   *   rounded-md  (6 px)   boutons, champs, éléments posés dans une carte
+   *   rounded-sm  (4 px)   petites étiquettes, cellules
+   *   rounded-full         pastilles, avatars, points de légende
+   * Un squelette porte l'arrondi de la carte qu'il remplace, sinon l'écran
+   * change de forme au chargement. */
   .card-surface {
     @apply bg-card border border-border rounded-lg shadow-sm;
   }
@@ -216,5 +226,24 @@
   .alert-positive {
     @apply bg-green-50 border border-green-200 text-green-800
       dark:bg-green-950/40 dark:border-green-900 dark:text-green-300;
+  }
+}
+
+/* ------------------------------------------------ réduire les animations
+ * Quand l'ordinateur ou le téléphone demande moins de mouvement (réglage
+ * d'accessibilité, aussi utile contre le mal des transports), les animations
+ * et transitions se réduisent à leur état final. Les squelettes de chargement
+ * restent visibles mais ne pulsent plus ; le cercle de chargement s'arrête,
+ * le bouton reste désactivé et dit ce qu'il fait.
+ * Les graphiques Chart.js ne lisent pas ce CSS : `lib/chartMotion.ts` coupe
+ * leur animation de la même façon. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

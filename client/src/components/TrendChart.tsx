@@ -11,6 +11,7 @@ import {
   Legend,
   Filler,
 } from 'chart.js';
+import '@/lib/chartMotion';
 
 ChartJS.register(
   CategoryScale,

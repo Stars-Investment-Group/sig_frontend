@@ -72,7 +72,7 @@ export function PagePrivee({ children }: { children: React.ReactNode }) {
       >
         <div className="h-7 w-64 animate-pulse rounded bg-muted" />
         <div className="h-4 w-96 max-w-full animate-pulse rounded bg-muted" />
-        <div className="h-64 animate-pulse rounded-xl border border-border bg-card" />
+        <div className="h-64 animate-pulse rounded-lg border border-border bg-card" />
       </div>
     );
   }
@@ -137,7 +137,7 @@ function EcranReserve({ quoi, next }: { quoi: string; next: string }) {
   return (
     <div
       data-access="locked"
-      className="mx-auto max-w-lg rounded-2xl border border-dashed border-border bg-card p-10 text-center"
+      className="mx-auto max-w-lg rounded-lg border border-dashed border-border bg-card p-10 text-center"
     >
       <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-muted">
         <Lock className="h-5 w-5 text-muted-foreground" />
@@ -153,7 +153,7 @@ function EcranReserve({ quoi, next }: { quoi: string; next: string }) {
         <button
           type="button"
           onClick={() => ouvrir({ next })}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
+          className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
         >
           <LogIn className="h-4 w-4" />
           Se connecter
@@ -161,7 +161,7 @@ function EcranReserve({ quoi, next }: { quoi: string; next: string }) {
         <button
           type="button"
           onClick={revenir}
-          className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted"
+          className="inline-flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted"
         >
           <ArrowLeft className="h-4 w-4" />
           Revenir
@@ -186,7 +186,7 @@ export function EcranPro({ quoi }: { quoi: string }) {
   return (
     <div
       data-access="upgrade"
-      className="mx-auto max-w-2xl rounded-xl border border-dashed border-border bg-card p-10 text-center"
+      className="mx-auto max-w-2xl rounded-lg border border-dashed border-border bg-card p-10 text-center"
     >
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
         <Sparkles className="h-6 w-6 text-primary" />
@@ -238,7 +238,7 @@ export function PlafondPro({
   return (
     <div
       data-access="upgrade"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-card px-5 py-4"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border bg-card px-5 py-4"
     >
       <div className="flex items-start gap-3 text-left">
         <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
@@ -293,7 +293,7 @@ export function DetailPrive({ quoi, detail, children }: DetailPriveProps) {
       <div
         data-access="pending"
         aria-busy="true"
-        className="h-48 animate-pulse rounded-xl border border-border bg-card"
+        className="h-48 animate-pulse rounded-lg border border-border bg-card"
       />
     );
   }
@@ -305,7 +305,7 @@ export function DetailPrive({ quoi, detail, children }: DetailPriveProps) {
   return (
     <div
       data-access="locked"
-      className="rounded-xl border border-dashed border-border bg-card p-8 text-center"
+      className="rounded-lg border border-dashed border-border bg-card p-8 text-center"
     >
       <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-muted">
         <Lock className="h-5 w-5 text-muted-foreground" />
@@ -325,7 +325,7 @@ export function DetailPrive({ quoi, detail, children }: DetailPriveProps) {
         <button
           type="button"
           onClick={() => ouvrir({ next })}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
+          className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
         >
           <LogIn className="h-4 w-4" />
           Se connecter
@@ -333,7 +333,7 @@ export function DetailPrive({ quoi, detail, children }: DetailPriveProps) {
         <button
           type="button"
           onClick={() => ouvrir({ next, inscription: true })}
-          className="inline-flex items-center rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted"
+          className="inline-flex items-center rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted"
         >
           Créer un compte
         </button>

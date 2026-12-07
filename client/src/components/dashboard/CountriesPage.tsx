@@ -300,10 +300,10 @@ function CountryTabBar({
 function TabLoader() {
   return (
     <div className="space-y-4" aria-busy="true" aria-label="Chargement de l'onglet">
-      <div className="h-24 animate-pulse rounded-xl border border-border bg-card" />
+      <div className="h-24 animate-pulse rounded-lg border border-border bg-card" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-40 animate-pulse rounded-xl border border-border bg-card" />
+          <div key={i} className="h-40 animate-pulse rounded-lg border border-border bg-card" />
         ))}
       </div>
     </div>

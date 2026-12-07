@@ -1,3 +1,4 @@
+import { Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* =========================================================================
@@ -22,7 +23,7 @@ import { cn } from "@/lib/utils";
  * finances publiques, les taux, la courbe UMOA-Titres — c'est devenu faux sur
  * les pages qui en portent : il niait les seules donnees reelles du produit.
  * `partiel` dit laquelle des deux phrases s'applique, et chaque bloc mesure
- * porte deja sa propre mention « ✅ Donnees reelles ».
+ * porte deja sa propre mention « Donnees reelles » (`MentionMesuree`).
  * ========================================================================= */
 
 interface BandeauMaquetteProps {
@@ -30,7 +31,7 @@ interface BandeauMaquetteProps {
    * `true` sur une page qui porte **aussi** des blocs mesures.
    *
    * L'avertissement devient alors une regle de lecture au lieu d'une
-   * affirmation globale : ce qui n'a pas de ✅ est illustratif.
+   * affirmation globale : ce qui n'a pas la mention est illustratif.
    */
   partiel?: boolean;
   /** Ce qui est illustratif, quand ce n'est pas « Donnees ». */
@@ -43,11 +44,17 @@ export function BandeauMaquette({
   quoi = "Données",
   className,
 }: BandeauMaquetteProps) {
+  // L'icone Info et non un triangle d'alerte : une valeur illustrative n'est
+  // pas une erreur, c'est une information sur la nature du chiffre. Le
+  // triangle orange disait « quelque chose ne va pas » sur chaque page.
   return (
-    <p className={cn("text-xs text-muted-foreground", className)}>
-      {partiel
-        ? "⚠️ Les blocs sans la mention ✅ portent des valeurs illustratives, pas des mesures."
-        : `⚠️ ${quoi} illustratives, en attente du pipeline de données.`}
+    <p className={cn("flex items-start gap-1.5 text-xs text-muted-foreground", className)}>
+      <Info className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span>
+        {partiel
+          ? "Les blocs sans la mention « Données réelles » portent des valeurs illustratives, pas des mesures."
+          : `${quoi} illustratives, en attente du pipeline de données.`}
+      </span>
     </p>
   );
 }
