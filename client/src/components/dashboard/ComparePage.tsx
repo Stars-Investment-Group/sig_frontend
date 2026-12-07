@@ -321,7 +321,14 @@ export function ComparePage() {
         action={
           <span className="flex items-center gap-2 text-[11px] text-muted-foreground">
             Moins bon
-            <span className="h-2.5 w-24 rounded-full bg-gradient-to-r from-red-500 via-amber-400 to-emerald-500" />
+            {/* Les cinq paliers de bandFor, du moins bon au meilleur : la grille
+                est en paliers, un degrade continu promettait une nuance qu'elle
+                n'a pas. */}
+            <span className="flex gap-0.5" aria-hidden="true">
+              {["bg-red-500/85", "bg-orange-500/55", "bg-amber-400/45", "bg-emerald-400/40", "bg-emerald-500/80"].map((c) => (
+                <span key={c} className={`h-2.5 w-4 rounded-sm ${c}`} />
+              ))}
+            </span>
             Meilleur
           </span>
         }
@@ -391,7 +398,7 @@ export function ComparePage() {
           {sectors.map((sector) => {
             const best = Math.max(...sector.scores);
             return (
-              <div key={sector.sector} className="rounded-lg border border-border bg-muted/40 p-3">
+              <div key={sector.sector} className="border-t border-border pt-3">
                 <SubHeading className="mb-2">{sector.sector}</SubHeading>
                 <ul className="space-y-2">
                   {sector.scores.map((score, i) => (
