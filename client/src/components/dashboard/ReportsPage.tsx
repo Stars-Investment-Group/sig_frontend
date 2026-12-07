@@ -97,7 +97,8 @@ export function ReportsPage() {
             <div
               key={r.id}
               className="card-surface relative overflow-hidden p-5"
-              style={{ background: `linear-gradient(135deg, ${m.color}0f, transparent)` }}
+              // La teinte de la categorie en aplat, sans degrade.
+              style={{ background: `${m.color}0a` }}
             >
               <span className="absolute right-0 top-0 flex items-center gap-1 rounded-bl-lg px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white" style={{ background: m.color }}>
                 <Star className="h-3 w-3 fill-current" /> À la une
