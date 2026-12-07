@@ -74,7 +74,7 @@ export function MarketsPage() {
 
       {/* ===== Mood market + avancés ===== */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        <div className="lg:col-span-2 rounded-xl border border-border bg-card p-5">
+        <div className="card-surface p-5 lg:col-span-2">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs uppercase tracking-wide text-muted-foreground">Mood global</p>
@@ -89,7 +89,7 @@ export function MarketsPage() {
           </div>
           <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-400 via-green-400 to-green-600"
+              className="h-full rounded-full bg-green-500 dark:bg-green-400"
               style={{ width: `${(assetUp / assetTot) * 100}%` }}
             />
           </div>
@@ -122,7 +122,7 @@ export function MarketsPage() {
                     {k.up ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}{k.change}
                   </p>
                 </div>
-                <div className="rounded-lg bg-muted p-2.5 text-primary"><IconAsset className="h-5 w-5" /></div>
+                <div className="rounded-md bg-muted p-2.5 text-primary"><IconAsset className="h-5 w-5" /></div>
               </CardContent>
             </Card>
           );
@@ -136,7 +136,7 @@ export function MarketsPage() {
             <CardTitle className="text-base font-semibold text-foreground">
               {view === "fx" ? "Marché des changes" : "Indices actions"}
             </CardTitle>
-            <Badge variant="outline" className="border-border text-muted-foreground">{view === "fx" ? `${FX.length} paires` : `${EQUITIES.length} indices`}</Badge>
+            <span className="text-xs text-muted-foreground">{view === "fx" ? `${FX.length} paires` : `${EQUITIES.length} indices`}</span>
           </div>
         </CardHeader>
         <div className="grid grid-cols-1 gap-px bg-border md:grid-cols-2 xl:grid-cols-3">
@@ -225,9 +225,11 @@ export function MarketsPage() {
               <Banknote className="h-4 w-4 text-primary" /> Conditions de financement
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2">
+          {/* Des lignes separees par un filet, comme « Heures de marche » a
+              cote : les paves gris faisaient des cartes dans la carte. */}
+          <CardContent className="divide-y divide-border">
             {FUNDING.map((f) => (
-              <div key={f.label} className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm">
+              <div key={f.label} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                 <span className="text-muted-foreground">{f.label}</span>
                 <Badge className={
                   f.tone === "positive" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400"
