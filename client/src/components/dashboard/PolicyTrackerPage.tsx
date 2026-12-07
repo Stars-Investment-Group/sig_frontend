@@ -56,14 +56,14 @@ export function PolicyTrackerPage() {
             {t("page.policy.subtitle")}
           </p>
         </div>
-        <Badge variant="outline" className="border-border text-muted-foreground">
-          <Radio className="mr-1 h-3 w-3" /> Live · Normalisation mondiale
-        </Badge>
+        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+          <Radio className="h-3 w-3" aria-hidden="true" /> Live · Normalisation mondiale
+        </p>
       </div>
 
       {/* ===== Bandeau global ===== */}
       <Card className="card-surface overflow-hidden">
-        <div className="h-1.5 w-full bg-gradient-to-r from-amber-400 via-blue-400 to-green-500" />
+        <div className="h-1.5 w-full bg-primary" />
         <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
           <div className="flex items-center gap-3">
             <Activity className="h-6 w-6 text-primary" />
@@ -144,13 +144,15 @@ export function PolicyTrackerPage() {
                     <h4 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                       <Percent className="h-4 w-4 text-primary" /> Inflation vs cible
                     </h4>
-                    <PolicyStat label="Inflation actuelle" value={cb.inflationNow} />
-                    <PolicyStat label="Cible" value={cb.inflationTarget} />
-                    <PolicyStat label="Prochaine réunion" value={cb.nextMeeting} />
+                    <div className="divide-y divide-border">
+                      <PolicyStat label="Inflation actuelle" value={cb.inflationNow} />
+                      <PolicyStat label="Cible" value={cb.inflationTarget} />
+                      <PolicyStat label="Prochaine réunion" value={cb.nextMeeting} />
+                    </div>
                   </div>
                   <div className="space-y-3">
                     <h4 className="text-sm font-semibold text-foreground">Orientation</h4>
-                    <div className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
+                    <div className="text-sm text-muted-foreground">
                       <p><span className="font-semibold text-foreground">Biais :</span> {cb.policyBias}</p>
                       <p className="mt-1"><span className="font-semibold text-foreground">Note :</span> {cb.toneLabel}</p>
                     </div>
@@ -179,9 +181,11 @@ export function PolicyTrackerPage() {
             <Clock className="h-4 w-4 text-primary" /> Actions récentes
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-2">
+        {/* Lignes separees par un filet : les paves gris faisaient une carte
+            par decision, dans la carte. */}
+        <CardContent className="divide-y divide-border">
           {RECENT_ACTIONS.map((a, i) => (
-            <div key={i} className="flex items-start gap-3 rounded-lg bg-muted p-3">
+            <div key={i} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
               <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
                 a.dir === "down" ? "bg-green-500/15 text-green-500" : "bg-red-500/15 text-red-400"
               }`}>
@@ -219,7 +223,7 @@ export function PolicyTrackerPage() {
 /* ---------- Helpers ---------- */
 function PolicyStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm">
+    <div className="flex items-center justify-between py-2 text-sm">
       <span className="text-muted-foreground">{label}</span>
       <span className="font-semibold tabular-nums text-foreground">{value}</span>
     </div>
