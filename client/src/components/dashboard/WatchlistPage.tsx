@@ -176,7 +176,7 @@ export function WatchlistPage() {
       <Card className="card-surface overflow-hidden">
         <CardHeader className="flex flex-row items-center justify-between border-b border-border px-5 py-4">
           <CardTitle className="text-base font-semibold text-foreground">Pays surveillés</CardTitle>
-          <Badge variant="outline" className="border-border text-muted-foreground">{filtered.length} entrées</Badge>
+          <span className="text-xs text-muted-foreground">{filtered.length} entrées</span>
         </CardHeader>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
