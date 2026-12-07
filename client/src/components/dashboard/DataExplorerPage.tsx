@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Calendar, Download, Share2, Star, Check, Info, ExternalLink, ChevronDown, TrendingUp, TrendingDown, LineChart, BarChart3, AreaChart, ScatterChart, Settings2 } from "lucide-react";
+import { ArrowRight, Calendar, Download, Share2, Star, Check, Info, ExternalLink, ChevronDown, TrendingUp, TrendingDown, LineChart, BarChart3, AreaChart, ScatterChart, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -437,8 +437,8 @@ export function DataExplorerPage() {
         <div className={SECTION_PADDING}>
           <div className="flex items-center justify-between">
             <H>Calendrier de publication</H>
-            <a href="/calendar" className="text-xs font-medium text-primary hover:underline">
-              Calendrier complet →
+            <a href="/calendar" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+              Calendrier complet <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           </div>
           <table className="mt-3 w-full text-sm">
@@ -561,8 +561,8 @@ export function DataExplorerPage() {
               ))}
             </tbody>
           </table>
-          <a href="/indicators" className="mt-3 inline-block text-xs font-medium text-primary hover:underline">
-            Explorer d&apos;autres indicateurs →
+          <a href="/indicators" className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+            Explorer d&apos;autres indicateurs <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
         </div>
 
@@ -639,8 +639,8 @@ export function DataExplorerPage() {
             <span className="text-xs text-muted-foreground">Score global</span>
             <span className="text-lg font-bold tabular-nums text-foreground">95/100</span>
           </div>
-          <a href="#" className="mt-2 inline-block text-xs font-medium text-primary hover:underline">
-            Notre cadre de qualité des données →
+          <a href="#" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+            Notre cadre de qualité des données <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
         </div>
       </section>
@@ -654,8 +654,8 @@ export function DataExplorerPage() {
             d&apos;un rebasage. Les valeurs de prévision sont grisées sur le graphe et portent
             l&apos;indicateur <code className="text-foreground">isForecast</code> dans les données.
           </p>
-          <a href="#" className="mt-3 inline-block text-xs font-medium text-primary hover:underline">
-            Voir toutes les notes →
+          <a href="#" className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+            Voir toutes les notes <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
         </div>
 
