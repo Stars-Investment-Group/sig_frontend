@@ -81,7 +81,14 @@ npm run seed:neon        # injects the static dataset into the backend's databas
 **Known backend blockers** (raised with that team, not fixable here):
 
 - **`GET /reports` answers 400 unconditionally** and can never succeed. `findAll(@Query() filters: CreateReportDto)` binds the *creation* DTO to the query string, and that DTO declares `category`, `startDate`, `endDate` **with no `class-validator` decorator at all**. The global `ValidationPipe` runs `forbidNonWhitelisted`, and since the TS target materialises declared fields, it sees three non-whitelisted properties *even with an empty query string* — hence `["property category should not exist", …]` on a bare `/reports`. The fix is one line per field (`@IsOptional() @IsString()`), plus renaming the DTO, since a Create DTO is the wrong shape for query filters. `/reports/featured` and `/reports/categories` take no DTO and answer 200.
-- **The vintage migration is recorded but was never executed.** `20260906140000_add_vintage_to_economic_indicators` sits in `prisma/migrations/`, yet in `_prisma_migrations` its row has `applied_steps_count = 0` with `finished_at` set and no `rolled_back_at` — the signature of `prisma migrate resolve --applied`. The columns `vintage_date` / `is_latest` / `last_seen_at` do **not** exist, while `prisma migrate status` cheerfully reports "Database schema is up to date!". Consequence: `economic_indicators` keeps the old unique key `(provider, dataset, seriesCode, period)`, so **each resync overwrites the value instead of keeping the revision**. `main`'s `schema.prisma` also still lacks the three fields, so a `migrate dev` there would try to drop them.
+- ~~**The vintage migration is recorded but was never executed.**~~ **Executed on 2026-12-04** by the backend team, as `20261204171843_repair_economic_indicator_vintages` — the day after the punch list was published, and so far the only item of it that has moved. Verified against the live columns on 2026-12-07, not against `_prisma_migrations`, since the original fault was precisely a migration marked applied whose columns did not exist. `economic_indicators` now carries `vintage_date` (`DATE NOT NULL`, **no default**), `is_latest` (`BOOLEAN NOT NULL DEFAULT true`) and `last_seen_at`, and its unique key is now `(provider, dataset, series_code, period, vintage_date)` — so **a resync keeps the revision instead of overwriting the value**, which was the whole point. The back-fill is clean: 0 keys in more than one vintage, `is_latest` uniformly true, the dates tracking each load (2026-09-12 DBnomics, 2026-11-29 EDEN and the bulletins).
+
+  Four consequences, and the first is destructive:
+
+  - **Do not run `prisma migrate dev` in the local backend checkout.** The migration was applied to the shared database but **is not pushed to GitHub** (`origin/main` is still at `7ab355b`, 2026-12-01) and is absent from `prisma/migrations/`, and that checkout's `schema.prisma` declares none of the three fields on `EconomicIndicator`. Prisma would read that as drift and generate a migration **dropping the columns**, destroying the vintage dimension on a database another team shares. Wait for the push.
+  - **The running backend does not expose the new fields.** Its generated client predates its own migration, so `/uemoa/indicators` returns `id, provider, dataset, seriesCode, seriesName, country, period, value, fetchedAt` and no `vintageDate` / `isLatest` — measured 2026-12-07. Reads are unaffected, since Prisma selects only the columns it knows, and the front needs no change yet. The day that client is regenerated, every hook over this table should filter on `isLatest`.
+  - **Writes through that client now fail.** `createMany` omits `vintage_date`, which is `NOT NULL` with no default, so the insert is rejected outright — `Null constraint violation on the fields: (vintage_date)`. `injecte-eden.mjs` therefore writes in raw SQL and takes a `--millesime=`; see **The vintage is the source's state of knowledge** below.
+  - **`macro_data` kept its vintage dimension throughout** and is untouched by this: the repair concerned `economic_indicators` only.
 - ~~**The rate limiter is set to 10 requests per minute per IP.**~~ **Fixed by the backend team on 2026-11-23** (commit `c3470dd`), and fixed the way it was asked: the global throttler went from `limit: 10` to **120/min**, was renamed `auth` → `default` (which is what makes the decorators below resolve), and `auth.controller.ts` gained per-route `@Throttle()` — **5/min** on `/auth/login` and `/auth/register`, **20/min** on `/auth/refresh`. Strict where brute force lives, generous on the read routes. At the measured page costs (home 5, country file 4, indicators 8, markets 3, calendar 1) that is roughly 24 page loads a minute, so it no longer bites during a normal browse. nginx's own `limit_req` zones sit far above it (`api_limit` 30 r/s, `auth_limit` 5 r/s) and are not the constraint.
   - **One thing the fix does not cover, and it only shows in production.** `@nestjs/throttler` keys on `req.ip`, and `deploy/nginx/conf.d/default.conf` proxies every request through nginx, forwarding the client address in `X-Forwarded-For` / `X-Real-IP`. Express only believes those headers when told to: `src/main.ts` never calls `app.set('trust proxy', …)`, so behind the OVH deployment `req.ip` is **nginx's address for everybody** and all users share a single 120/min bucket. Locally, where Node is reached directly, it cannot be reproduced. One line in `main.ts`. (nginx itself keys on `$binary_remote_addr`, so its zones are correctly per client.)
 - `/global-kpi/movers` truncates at ten (`movers.slice(0, 10)` in `global-kpi.service.ts:120`, hard-coded, no parameter), so there is still no way to read the rating of all 24 countries in one call.
@@ -320,8 +327,9 @@ reader's output, none missing and none extra. That check is not redundant:
 what those rows hold. Undo is one statement:
 `DELETE FROM economic_indicators WHERE dataset = 'EDEN-TAUX'`.
 
-The table now holds **13 824 measured observations**: 4 991 DBnomics, 5 159
-EDEN annual and monthly, 1 152 EDEN rates, 2 522 UMOA-Titres bulletins.
+The table now holds **16 308 measured observations**: 4 991 DBnomics, 5 159
+EDEN annual and monthly, 1 152 EDEN rates, 2 484 EDEN price sub-indices,
+2 522 UMOA-Titres bulletins.
 
 #### The labelled measured blocks — four in place, 2026-11-29
 
@@ -362,12 +370,41 @@ print 2025 and 2026 with an asterisk; those projections live under
 measured dataset is what makes it impossible for a forecast to enter the
 history, and the card's own header proves it: `Solde 2024`, never 2026.
 
-**`PrixUemoaCard` is the one block whose data is not yet in the database.**
-Its injection — 2 484 rows under `dataset = "EDEN-PRIX"` — was refused by the
-tool's guard and has not been run. Everything else is in place, so the card
-serves its generated fallback and says `mock`, which is accurate. One command
-away: `node scripts/injecte-eden.mjs <prix-uemoa.json> --dataset=EDEN-PRIX
---ecrire`.
+**`PrixUemoaCard` was injected on 2026-12-07** — 2 484 rows under
+`dataset = "EDEN-PRIX"`, 27 series (3 sub-indices x 9 entities), 2019-01 to
+2026-08. Every row was re-read and compared against the file: **0
+discrepancies, 0 missing, 0 extra.** That check is the one that matters, since
+`ON CONFLICT DO NOTHING` skips a row whose key exists *whatever its value*, so
+a matching count proves nothing about contents. Verified in the browser the
+same day: the card reports `data-source="api"`, and all three cards of
+`/indicators` — inflation, price decomposition, public finances — report `api`
+with the figures this file already documented (Mali 3.3 % headline against
+1.3 % core, Burkina 3.0/3.0, Guinea-Bissau -0.5/+0.7). The API and the fixture
+agreeing to the character *is* the falsifiable test passing. Undo is one
+statement: `DELETE FROM economic_indicators WHERE dataset = 'EDEN-PRIX'`.
+
+Two things the injection ran into, both now handled by the script:
+
+- **The JSON had to be regenerated from source**, the scratchpad copy having
+  been cleared. `python -I scripts/lire-prix-uemoa.py <dossier EDEN> <out.json>`
+  reproduced it exactly — 27 series, 2 484 observations. A measured figure is
+  never transcribed; it is re-read from the file that holds it.
+- **Prisma binds an integer-valued JS number as `int4` where the column is
+  `float8`**, and Postgres rejects it: `incorrect binary data format in bind
+  parameter 7`. A cast inside the query does **not** help — it only states the
+  type Postgres already expected. The value goes in as a numeric literal after
+  `Number.isFinite` has vetted it, so it can hold nothing but digits, a point,
+  a sign and an exponent. The first run had already written one batch of 150
+  rows before failing, which is what made the script's idempotency matter more
+  than its first success.
+
+**The vintage is the source's state of knowledge, not the load date.** These
+sub-indices come from the same 26 EDEN exports of 2026-11-29 as the 5 159 rows
+under `dataset = "EDEN"`, which carry that date, so they were injected with
+`--millesime=2026-11-29`. Stamping them with the day they happened to be loaded
+would announce fresher information than they contain, and separate them from
+their siblings out of the same file. `--millesime=` defaults to today, which is
+right for an export downloaded the same day and wrong for every older one.
 
 **`injecte-eden.mjs` now takes `--dataset=`** rather than hard-coding `EDEN`.
 Any EDEN set outside the cadrage has the same file shape; only its
@@ -445,8 +482,8 @@ the sector listings were actually read:
 plumbing detail:
 
 1. **The pages read `macro_data`; the measured data is in
-   `economic_indicators`.** 13 824 real observations sit in a table no page
-   consumes, while every page reads ~15 000 rows carrying
+   `economic_indicators`.** 16 308 real observations sit in a table only the
+   five labelled blocks consume, while every page reads ~15 000 rows carrying
    `source = 'SIG-MOCK'`. That is the gap, and it is structural rather than a
    matter of coverage.
 2. **Writing real values into `macro_data` breaks the falsifiable test this
@@ -766,8 +803,10 @@ and the reduction handles that by itself.
 balance as a share of GDP exist in no other source in this database, and
 `masse_monetaire` as a growth rate and `production_industrielle` exist
 nowhere else at all. EDEN carries only the balance in FCFA and M2 in levels.
-The table now holds **12 672 measured observations**: 4 991 DBnomics, 5 159
-EDEN, 2 522 bulletins. Undo is one statement:
+That brought the table to **12 672 measured observations** at the time: 4 991
+DBnomics, 5 159 EDEN, 2 522 bulletins. (The running total is 16 308 — see
+above; two sections saying "now" about different dates is how a count goes
+stale.) Undo is one statement:
 `DELETE FROM economic_indicators WHERE provider = 'UMOA-TITRES'`. Re-running
 the injector is idempotent — verified, 461 skipped on a second pass.
 

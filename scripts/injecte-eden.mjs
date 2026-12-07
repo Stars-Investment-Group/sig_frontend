@@ -4,6 +4,9 @@
  *   node scripts/injecte-eden.mjs <eden.json> [chemin/backend]        # examen
  *   node scripts/injecte-eden.mjs <eden.json> [chemin/backend] --ecrire
  *
+ * Options : --dataset=EDEN-PRIX   le compartiment en base (defaut EDEN)
+ *           --millesime=AAAA-MM-JJ  la date de l'export (defaut aujourd'hui)
+ *
  * Sans `--ecrire`, **rien n'est ecrit** : le script compare le fichier a la
  * base et dit ce qu'il ferait. C'est le mode par defaut parce que la base
  * est partagee avec l'equipe backend et qu'on y regarde avant d'y toucher.
@@ -46,6 +49,31 @@ const PROVIDER = "BCEAO-EDEN";
  */
 const DATASET = (process.argv.find((a) => a.startsWith("--dataset=")) ?? "")
   .split("=")[1] || "EDEN";
+
+/**
+ * Le millesime : un etat de connaissance de la source, pas une date de
+ * chargement.
+ *
+ * `vintage_date` existe depuis le 4 decembre 2026 et ne peut pas etre nul.
+ * La bonne valeur est la date de l'export dont le fichier est issu : les
+ * 26 exports EDEN du 29 novembre portent cette date, et horodater leurs
+ * sous-indices d'aujourd'hui annoncerait une information plus fraiche que
+ * celle qu'ils contiennent, tout en les separant de leurs soeurs issues du
+ * meme fichier.
+ *
+ *   --millesime=2026-11-29
+ *
+ * Par defaut, le jour courant — correct pour un export telecharge le jour
+ * meme, et a corriger pour tout fichier plus ancien.
+ */
+const MILLESIME =
+  (process.argv.find((a) => a.startsWith("--millesime=")) ?? "").split("=")[1]
+  || new Date().toISOString().slice(0, 10);
+
+if (!/^\d{4}-\d{2}-\d{2}$/.test(MILLESIME)) {
+  console.error(`Millesime invalide : "${MILLESIME}" — attendu AAAA-MM-JJ.`);
+  process.exit(1);
+}
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
@@ -208,32 +236,67 @@ try {
     process.exit(0);
   }
 
-  // `createMany` avec `skipDuplicates` plutot qu'un `upsert` ligne a ligne :
-  // 5 000 allers-retours vers Neon depuis l'Afrique de l'Ouest, a 0,5 s le
-  // trajet, prendraient une demi-heure. Les lots de 500 tiennent largement
-  // sous la limite de parametres de Postgres.
-  const LOT = 500;
+  // L'ecriture passe par du SQL direct, et ce n'est pas un gout : depuis la
+  // migration `20261204171843_repair_economic_indicator_vintages`, executee
+  // en base le 4 decembre 2026, la table porte `vintage_date` NOT NULL sans
+  // valeur par defaut. Le `schema.prisma` du depot backend ignore encore ce
+  // champ — la migration n'y est pas poussee — donc le client Prisma genere
+  // un INSERT sans cette colonne et la base le refuse. Ajouter le champ au
+  // schema de l'autre equipe le ferait diverger de ce qu'elle poussera ; le
+  // SQL direct ecrit ce que la base demande et ne touche a rien d'autre.
+  //
+  // Les lots plutot qu'un `upsert` ligne a ligne : 5 000 allers-retours vers
+  // Neon depuis l'Afrique de l'Ouest, a 0,5 s le trajet, prendraient une
+  // demi-heure. 150 lignes x 6 parametres tiennent largement sous la limite
+  // de parametres de Postgres.
+  // Les valeurs non finies arreteraient tout : la valeur partant en litteral
+  // dans la requete, elle doit etre un nombre et rien d'autre.
+  const pasUnNombre = aEcrire.filter((o) => !Number.isFinite(o.value));
+  if (pasUnNombre.length > 0) {
+    console.error();
+    console.error(`ECHEC : ${pasUnNombre.length} observation(s) sans valeur numerique finie.`);
+    process.exitCode = 1;
+    throw new Error("valeurs non numeriques");
+  }
+
+  const LOT = 150;
   let ecrites = 0;
   for (let i = 0; i < aEcrire.length; i += LOT) {
-    const lot = aEcrire.slice(i, i + LOT).map((o) => ({
-      provider: PROVIDER,
-      dataset: DATASET,
-      seriesCode: o.seriesCode,
-      seriesName: series.get(o.seriesCode)?.libelleCadrage
-        ?? series.get(o.seriesCode)?.libelle
-        ?? o.seriesCode,
-      // L'agregat de l'Union n'est pas un pays : sa colonne reste nulle,
-      // comme pour les 4 991 observations deja presentes.
-      country: o.countryAlpha2 ?? null,
-      period: o.period,
-      value: o.value,
-    }));
-    const r = await prisma.economicIndicator.createMany({
-      data: lot,
-      skipDuplicates: true,
+    const lot = aEcrire.slice(i, i + LOT);
+    const params = [];
+    const tuples = lot.map((o, k) => {
+      const b = k * 6;
+      params.push(
+        PROVIDER,
+        DATASET,
+        o.seriesCode,
+        series.get(o.seriesCode)?.libelleCadrage
+          ?? series.get(o.seriesCode)?.libelle
+          ?? o.seriesCode,
+        // L'agregat de l'Union n'est pas un pays : sa colonne reste nulle,
+        // comme pour les 4 991 observations deja presentes.
+        o.countryAlpha2 ?? null,
+        o.period
+      );
+      // La valeur part en litteral et non en parametre : Prisma lie un nombre
+      // entier comme int4 la ou la colonne est en float8, et Postgres rejette
+      // le format binaire — y compris avec un transtypage dans la requete.
+      // Les valeurs non finies sont ecartees plus haut, donc ce litteral ne
+      // peut contenir que des chiffres, un point, un signe et un exposant.
+      return `(gen_random_uuid(), $${b + 1}, $${b + 2}, $${b + 3}, $${b + 4},`
+        + ` $${b + 5}, $${b + 6}, ${o.value}::double precision,`
+        + ` CURRENT_TIMESTAMP, '${MILLESIME}'::date, true, CURRENT_TIMESTAMP)`;
     });
-    ecrites += r.count;
-    process.stdout.write(`\r   écrites : ${ecrites} / ${aEcrire.length}`);
+    ecrites += await prisma.$executeRawUnsafe(
+      `INSERT INTO economic_indicators
+         (id, provider, dataset, series_code, series_name, country, period, value,
+          fetched_at, vintage_date, is_latest, last_seen_at)
+       VALUES ${tuples.join(", ")}
+       ON CONFLICT (provider, dataset, series_code, period, vintage_date) DO NOTHING`,
+      ...params
+    );
+    process.stdout.write(`
+   écrites : ${ecrites} / ${aEcrire.length}`);
   }
   console.log();
   console.log();
