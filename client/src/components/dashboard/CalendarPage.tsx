@@ -136,7 +136,7 @@ export function CalendarPage() {
           <button
             onClick={handleExport}
             disabled={!filtered.length}
-            className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" /> Exporter
           </button>
@@ -159,7 +159,7 @@ export function CalendarPage() {
         <select
           value={catFilter}
           onChange={(e) => setCatFilter(e.target.value as Category | "all")}
-          className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm text-foreground focus:outline-none"
+          className="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground focus:outline-none"
         >
           <option value="all">Toutes catégories</option>
           {Object.entries(CATEGORY_META).map(([k, v]) => (
@@ -169,7 +169,7 @@ export function CalendarPage() {
         <select
           value={impFilter}
           onChange={(e) => setImpFilter(e.target.value as Importance | "all")}
-          className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm text-foreground focus:outline-none"
+          className="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground focus:outline-none"
         >
           <option value="all">Toutes importances</option>
           <option value="High">Élevée</option>
@@ -269,11 +269,11 @@ export function CalendarPage() {
             return (
               <Card key={date} className="card-surface overflow-hidden">
                 <div className="flex items-center gap-3 border-b border-border bg-muted/30 px-5 py-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
                     <CalendarIcon className="h-4 w-4" />
                   </span>
                   <span className="text-sm font-semibold capitalize text-foreground">{dayLabel}</span>
-                  <Badge variant="outline" className="ml-auto border-border text-muted-foreground">{items.length} événement{items.length > 1 ? "s" : ""}</Badge>
+                  <span className="ml-auto text-xs text-muted-foreground">{items.length} événement{items.length > 1 ? "s" : ""}</span>
                 </div>
                 <div className="divide-y divide-border/60">
                   {items.map((e, i) => {
@@ -322,7 +322,7 @@ function SummaryCard({ label, value, icon: Icon, color }: { label: string; value
   return (
     <Card className="card-surface">
       <CardContent className="flex items-center gap-3 p-4">
-        <span className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ background: `${color}1a`, color }}>
+        <span className="flex h-10 w-10 items-center justify-center rounded-md" style={{ background: `${color}1a`, color }}>
           <Icon className="h-5 w-5" />
         </span>
         <div>
