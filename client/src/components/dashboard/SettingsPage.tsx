@@ -266,7 +266,7 @@ function AppearanceTab() {
                 <button
                   key={opt.id}
                   onClick={() => setTheme(opt.id)}
-                  className={`flex flex-col items-center gap-2 rounded-xl border p-4 transition-all ${
+                  className={`flex flex-col items-center gap-2 rounded-md border p-4 transition-colors ${
                     active ? "border-primary bg-primary/5 ring-1 ring-primary/20" : "border-border bg-card hover:bg-accent"
                   }`}
                 >
@@ -293,7 +293,7 @@ function AppearanceTab() {
               <button
                 key={l.code}
                 onClick={() => setLanguage(l.code.toLowerCase() as typeof language)}
-                className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-sm font-medium transition-all ${
+                className={`flex items-center justify-center gap-2 rounded-md border p-3 text-sm font-medium transition-colors ${
                   active ? "border-primary bg-primary/5 text-primary ring-1 ring-primary/20" : "border-border bg-card text-foreground hover:bg-accent"
                 }`}
               >
@@ -519,7 +519,7 @@ function ToggleRow({
     <div className="flex items-center justify-between px-5 py-3.5">
       <div className="flex items-start gap-3">
         {Icon && (
-          <span className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+          <span className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-md bg-muted text-muted-foreground">
             <Icon className="h-4 w-4" />
           </span>
         )}
