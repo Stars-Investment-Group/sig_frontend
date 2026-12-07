@@ -206,7 +206,7 @@ export function RegimeMapCard() {
         </div>
 
         {/* Contrôles de zoom de la maquette : accueil / + / - */}
-        <div className="flex items-center gap-1 rounded-lg border border-border p-0.5">
+        <div className="flex items-center gap-1 rounded-md border border-border p-0.5">
           <button
             type="button"
             onClick={() => setZoom(0)}
@@ -237,7 +237,7 @@ export function RegimeMapCard() {
         </div>
       </div>
 
-      <div ref={containerRef} className="relative flex-1 rounded-lg border border-border bg-muted/30">
+      <div ref={containerRef} className="relative flex-1 rounded-md border border-border bg-muted/30">
         {!features && (
           <div
             className="flex h-full min-h-[280px] items-center justify-center"

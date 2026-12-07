@@ -1,3 +1,5 @@
+import { Link } from "wouter";
+import { ArrowRight } from "lucide-react";
 import { Flag } from "@/components/Flag";
 import { type EventImportance } from "@/data/calendar";
 import { useCalendarEvents } from "@/api/calendar";
@@ -31,12 +33,15 @@ export function UpcomingEvents() {
             {t("events.subtitle")}
           </p>
         </div>
-        <a
-          href="#"
-          className="shrink-0 text-xs font-medium text-primary hover:underline"
+        {/* Le lien pointait vers « # » et ne menait nulle part ; la page
+            Calendrier existe et montre les douze echeances. */}
+        <Link
+          href="/calendar"
+          className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
         >
           {t("events.viewFull")}
-        </a>
+          <ArrowRight className="h-3.5 w-3.5 rtl:-scale-x-100" aria-hidden="true" />
+        </Link>
       </div>
 
       <div className="overflow-x-auto">

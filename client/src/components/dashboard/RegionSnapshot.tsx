@@ -39,7 +39,7 @@ export function RegionSnapshotTable({ activeRegion = "all" }: { activeRegion?: s
     <div className="card-surface flex flex-col p-5 lg:col-span-2" {...sourceAttr(regions.fromApi)}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-foreground">{t("region.title")}</h2>
-        <span className="shrink-0 rounded-md border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
+        <span className="shrink-0 text-[11px] text-muted-foreground">
           As of{" "}
           {DATA_AS_OF.toLocaleDateString("en-US", { month: "short", year: "numeric" })}
         </span>

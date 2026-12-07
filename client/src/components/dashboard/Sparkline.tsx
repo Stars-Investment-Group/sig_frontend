@@ -37,9 +37,6 @@ export function Sparkline({
   const line = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
   const last = points[points.length - 1];
 
-  // Identifiant unique pour le dégradé
-  const gid = `${color.replace(/[^a-zA-Z0-9]/g, "")}_${width}x${height}`;
-
   return (
     <svg
       width={width}
@@ -49,18 +46,14 @@ export function Sparkline({
       aria-hidden="true"
     >
       {fill && (
-        <>
-          <defs>
-            <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={color} stopOpacity="0.25" />
-              <stop offset="100%" stopColor={color} stopOpacity="0.02" />
-            </linearGradient>
-          </defs>
-          <polygon
-            points={`0,${height} ${line} ${width},${height}`}
-            fill={`url(#${gid})`}
-          />
-        </>
+        // Aplat tres leger plutot qu'un degrade : la surface situe la courbe
+        // sans attirer l'oeil. Il evite aussi l'identifiant de degrade, qui
+        // etait le meme pour deux sparklines de meme couleur et de meme taille.
+        <polygon
+          points={`0,${height} ${line} ${width},${height}`}
+          fill={color}
+          fillOpacity={0.08}
+        />
       )}
       <polyline
         points={line}

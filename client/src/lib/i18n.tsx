@@ -72,7 +72,7 @@ const translations: Record<Language, Record<string, string>> = {
     "house.title": "Vue SIG",
     "house.summary":
       "La dynamique mondiale reste résiliente grâce au ralentissement de l'inflation et à l'assouplissement attendu des conditions financières. Les risques de refinancement sont concentrés sur les marchés émergents, avec des opportunités sélectives dans l'UEMOA.",
-    "house.link": "Voir la vue complète →",
+    "house.link": "Voir la vue complète",
 
     "regimeMap.title": "Carte des régimes mondiaux",
 
@@ -103,7 +103,7 @@ const translations: Record<Language, Record<string, string>> = {
 
     "events.title": "Événements à venir & Calendrier de politique",
     "events.subtitle": "Prochains 30 jours",
-    "events.viewFull": "Voir le calendrier complet →",
+    "events.viewFull": "Voir le calendrier complet",
     "events.date": "Date",
     "events.event": "Événement",
     "events.region": "Région / Pays",
@@ -188,7 +188,7 @@ const translations: Record<Language, Record<string, string>> = {
     "house.title": "SIG House View",
     "house.summary":
       "Global momentum stays resilient thanks to easing inflation and softer expected financial conditions. Refinancing risks are concentrated on EM, with selective opportunities in the WAEMU.",
-    "house.link": "View full house view →",
+    "house.link": "View full house view",
 
     "regimeMap.title": "Global Regime Map",
 
@@ -219,7 +219,7 @@ const translations: Record<Language, Record<string, string>> = {
 
     "events.title": "Upcoming Events & Policy Calendar",
     "events.subtitle": "Next 30 days",
-    "events.viewFull": "View full calendar →",
+    "events.viewFull": "View full calendar",
     "events.date": "Date",
     "events.event": "Event",
     "events.region": "Region / Country",
@@ -304,7 +304,7 @@ const translations: Record<Language, Record<string, string>> = {
     "house.title": "Visión SIG",
     "house.summary":
       "El impulso mundial se mantiene resiliente gracias a la moderación de la inflación y a unas condiciones financieras esperadas más favorables. Los riesgos de refinanciación se concentran en los mercados emergentes, con oportunidades selectivas en la UEMOA.",
-    "house.link": "Ver la visión completa →",
+    "house.link": "Ver la visión completa",
 
     "regimeMap.title": "Mapa de regímenes mundiales",
 
@@ -373,7 +373,7 @@ const translations: Record<Language, Record<string, string>> = {
     "house.title": "Visão SIG",
     "house.summary":
       "O dinamismo global mantém-se resiliente graças à moderação da inflação e às condições financeiras esperadas mais favoráveis. Os riscos de refinanciamento estão concentrados nos mercados emergentes, com oportunidades seletivas na UEMOA.",
-    "house.link": "Ver a visão completa →",
+    "house.link": "Ver a visão completa",
 
     "regimeMap.title": "Mapa dos regimes globais",
 
@@ -442,7 +442,7 @@ const translations: Record<Language, Record<string, string>> = {
     "house.title": "رؤية SIG",
     "house.summary":
       "لا يزال الزخم العالمي مرنًا بفضل تراجع التضخم وتحسن الظروف المالية المتوقعة. تتركز مخاطر إعادة التمويل في الأسواق الناشئة، مع وجود فرص انتقائية في منطقة الاتحاد الاقتصادي والنقدي لغرب إفريقيا (UEMOA).",
-    "house.link": "عرض الرؤية الكاملة ←",
+    "house.link": "عرض الرؤية الكاملة",
 
     "regimeMap.title": "خريطة الأنظمة الاقتصادية العالمية",
 

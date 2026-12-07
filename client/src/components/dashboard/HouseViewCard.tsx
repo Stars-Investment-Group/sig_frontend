@@ -31,7 +31,7 @@ export function HouseViewCard() {
         className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
       >
         {t("house.link")}
-        <ArrowRight className="h-3.5 w-3.5" />
+        <ArrowRight className="h-3.5 w-3.5 rtl:-scale-x-100" aria-hidden="true" />
       </a>
     </div>
   );
