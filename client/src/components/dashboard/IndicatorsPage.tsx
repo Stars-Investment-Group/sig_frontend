@@ -192,9 +192,7 @@ export function IndicatorsPage() {
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("page.indicators.subtitle")}</p>
         </div>
-        <Badge variant="outline" className="border-border text-muted-foreground">
-          Catalogue du module 2 · 24 indicateurs
-        </Badge>
+        <p className="text-xs text-muted-foreground">Catalogue du module 2 · 24 indicateurs</p>
       </div>
 
       {/* ===== L'inflation reelle de l'UEMOA, en tete de page.
@@ -234,10 +232,8 @@ export function IndicatorsPage() {
       {/* ===== Résumé de l'indicateur sélectionné ===== */}
       {active && (
         <Card className="card-surface overflow-hidden">
-          <div
-            className="h-1.5 w-full"
-            style={{ background: `linear-gradient(90deg, ${color}66, ${color})` }}
-          />
+          {/* Couleur du bloc en aplat : le degrade ne disait rien de plus. */}
+          <div className="h-1.5 w-full" style={{ background: color }} />
           <CardContent className="grid grid-cols-2 gap-6 p-6 md:grid-cols-4">
             <div>
               <p className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -291,24 +287,19 @@ export function IndicatorsPage() {
               onClick={() => setActiveCode(indicator.code)}
               aria-pressed={isActive}
               className={cn(
-                "rounded-xl border p-4 text-left transition-all",
+                "rounded-lg border p-4 text-left transition-colors",
                 isActive
                   ? "border-primary bg-primary/5 ring-1 ring-primary/20"
                   : "border-border bg-card hover:border-primary/40"
               )}
             >
-              <div className="flex items-center justify-between">
-                <span
-                  className="h-2.5 w-2.5 rounded-full"
-                  style={{
-                    background: color,
-                    boxShadow: isActive ? `0 0 0 4px ${color}22` : "none",
-                  }}
-                />
-                {isActive && (
-                  <span className="text-[10px] font-semibold uppercase text-primary">actif</span>
-                )}
-              </div>
+              {/* Ni halo ni mention « actif » : la bordure et le fond bleus
+                  disent deja quelle carte est choisie, et aria-pressed le dit
+                  aux lecteurs d'ecran. */}
+              <span
+                className="block h-2.5 w-2.5 rounded-full"
+                style={{ background: color }}
+              />
               <p className="mt-3 text-sm font-semibold text-foreground">{indicator.shortName}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {indicator.family === "leading"
@@ -331,13 +322,13 @@ export function IndicatorsPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Rechercher un pays…"
-            className="w-full rounded-lg border border-border bg-card py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            className="w-full rounded-md border border-border bg-card py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
         <select
           value={riskFilter}
           onChange={(e) => setRiskFilter(e.target.value as RiskFilter)}
-          className="rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none"
+          className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none"
         >
           {(Object.keys(RISK_LABEL) as RiskFilter[]).map((key) => (
             <option key={key} value={key}>
@@ -348,7 +339,7 @@ export function IndicatorsPage() {
         <select
           value={regionFilter}
           onChange={(e) => setRegionFilter(e.target.value)}
-          className="rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none"
+          className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none"
         >
           <option value="all">Toutes les régions</option>
           {regions.map((region) => (
@@ -364,7 +355,7 @@ export function IndicatorsPage() {
       </div>
 
       {/* ===== Tableau ===== */}
-      <div className="overflow-hidden rounded-xl border border-border">
+      <div className="overflow-hidden rounded-lg border border-border">
         <div className="tableau-long">
           <table className="w-full text-sm">
             <thead>
