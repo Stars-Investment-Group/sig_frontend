@@ -138,12 +138,12 @@ export function AlertsPage() {
             <button
               key={s}
               onClick={() => setSevFilter(active ? "all" : s)}
-              className={`card-surface flex items-center gap-3 rounded-xl border p-4 text-left transition-all ${
+              className={`card-surface flex items-center gap-3 p-4 text-left transition-shadow ${
                 active ? "border-transparent ring-2 ring-offset-0" : ""
               }`}
               style={active ? { boxShadow: `0 0 0 2px ${m.color}` } : undefined}
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ background: `${m.color}1a`, color: m.color }}>
+              <span className="flex h-10 w-10 items-center justify-center rounded-md" style={{ background: `${m.color}1a`, color: m.color }}>
                 <m.icon className="h-5 w-5" />
               </span>
               <div>
