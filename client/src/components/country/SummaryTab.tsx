@@ -216,7 +216,7 @@ export function SummaryTab({ profile }: { profile: CountryProfile }) {
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {strategicSectors.map((sector) => (
-              <div key={sector.name} className="rounded-lg border border-border bg-muted/40 p-4">
+              <div key={sector.name} className="border-t border-border pt-3">
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <span className="flex items-center gap-2">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">

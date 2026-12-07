@@ -1,5 +1,6 @@
 ﻿import type { ReactNode } from "react";
 import { Sparkline } from "@/components/dashboard/Sparkline";
+import { KeyTakeaway } from "@/components/common/KeyTakeaway";
 import {
   growthForecastVsConsensus,
   inflationRatePath,
@@ -156,10 +157,8 @@ function Module1() {
             ))}
           </tbody>
         </table>
-        <div className="mt-4 rounded-lg bg-muted p-4">
-          <H>Key Takeaway</H>
-          <p className="mt-1 text-sm text-muted-foreground">La Côte d'Ivoire conserve un écart de croissance positif face au consensus, l'inflation reste dans la bande cible de la BCEAO.</p>
-        </div>
+        {/* L'encart commun des autres onglets, au lieu d'un pave gris a part. */}
+        <KeyTakeaway>La Côte d'Ivoire conserve un écart de croissance positif face au consensus, l'inflation reste dans la bande cible de la BCEAO.</KeyTakeaway>
       </div>
     </div>
   );
@@ -172,7 +171,7 @@ function Module2() {
       <p className="mb-3 text-xs text-muted-foreground">Avec intervalle de confiance à 80%</p>
       <ConfidenceIntervalChart />
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-lg border border-border p-4">
+        <div>
           <H>Key Forecast Assumptions</H>
           <dl className="mt-2 space-y-2">
             {forecastAssumptions.map((a) => (
@@ -182,7 +181,7 @@ function Module2() {
             ))}
           </dl>
         </div>
-        <div className="rounded-lg bg-muted p-4">
+        <div>
           <H>Model Note</H>
           <p className="mt-1 text-sm text-muted-foreground">Le moteur combine les hypothèses de prix du cacao, du pétrole et de la croissance mondiale. L'intervalle à 80% capture l'incertitude sur les chocs externes.</p>
         </div>
@@ -203,7 +202,7 @@ function Module3() {
         <H>Fiscal &amp; External Metrics</H>
         <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {fiscalExternalMetrics.map((m) => (
-            <div key={m.label} className="rounded-lg border border-border bg-muted/40 p-3">
+            <div key={m.label} className="border-t border-border pt-3">
               <p className="text-[11px] text-muted-foreground">{m.label}</p><p className="mt-1 text-lg font-bold tabular-nums text-foreground">{m.value}</p>
             </div>
           ))}
@@ -262,7 +261,7 @@ function Module5() {
         <H>Key Sector Metrics</H>
         <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {cocoaMetrics.map((m) => (
-            <div key={m.label} className="rounded-lg border border-border bg-muted/40 p-3">
+            <div key={m.label} className="border-t border-border pt-3">
               <p className="text-[11px] text-muted-foreground">{m.label}</p><p className="mt-1 text-lg font-bold tabular-nums text-foreground">{m.value}</p>
             </div>
           ))}
@@ -312,7 +311,7 @@ function Module7() {
         <H>Scores de qualité des données</H>
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {dataQualityScores.map((s) => (
-            <div key={s.label} className="flex items-center gap-4 rounded-lg border border-border p-3">
+            <div key={s.label} className="flex items-center gap-4 border-t border-border pt-3">
               <Gauge score={s.score} />
               <div><p className="text-sm font-semibold text-foreground">{s.label}</p><p className="text-xs text-muted-foreground">{s.score}/100</p></div>
             </div>

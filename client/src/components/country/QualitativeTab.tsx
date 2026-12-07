@@ -101,7 +101,7 @@ export function QualitativeTab({ profile }: { profile: CountryProfile }) {
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
               {tiles.map((tile) => (
-                <div key={tile.label} className="rounded-lg border border-border bg-muted/40 p-3">
+                <div key={tile.label} className="border-t border-border pt-3">
                   <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
                     {tile.label}
                   </p>
@@ -169,7 +169,7 @@ export function QualitativeTab({ profile }: { profile: CountryProfile }) {
                   ]),
                 },
               ].map((item) => (
-                <div key={item.label} className="rounded-lg border border-border bg-muted/40 p-3">
+                <div key={item.label} className="border-t border-border pt-3">
                   <item.Icon className="h-4 w-4 text-primary" aria-hidden="true" />
                   <p className="mt-1.5 text-[11px] text-muted-foreground">{item.label}</p>
                   <p className="text-xs font-semibold leading-tight text-foreground">{item.value}</p>
@@ -369,7 +369,7 @@ export function QualitativeTab({ profile }: { profile: CountryProfile }) {
                 ],
               },
             ].map((column) => (
-              <div key={column.title} className="rounded-lg border border-border bg-muted/40 p-3">
+              <div key={column.title} className="border-t border-border pt-3">
                 <SubHeading className="mb-2 flex items-center gap-1.5">
                   <column.Icon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                   {column.title}
@@ -431,7 +431,7 @@ export function QualitativeTab({ profile }: { profile: CountryProfile }) {
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {buildInvestorImplications(profile).map((row) => (
-            <div key={row.profile} className="rounded-lg border border-border bg-muted/40 p-3">
+            <div key={row.profile} className="border-t border-border pt-3">
               <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
                 <row.Icon className="h-4 w-4" />
               </span>
@@ -707,7 +707,7 @@ function ValueChain() {
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">
             {i + 1}
           </span>
-          <div className="min-w-0 flex-1 rounded-md border border-border bg-muted/40 px-2.5 py-1.5">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-foreground">{step.label}</p>
             <p className="text-[10px] text-muted-foreground">{step.hint}</p>
           </div>

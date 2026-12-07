@@ -226,7 +226,7 @@ export function ForecastsTab({ profile }: { profile: CountryProfile }) {
       <SectionCard title="2. Scenario Analysis" subtitle="Sensibilités exprimées en points de croissance">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {buildScenarioCards(profile).map((scenario) => (
-            <div key={scenario.name} className="rounded-lg border border-border bg-muted/40 p-3">
+            <div key={scenario.name} className="border-t border-border pt-3">
               <div className="flex items-baseline justify-between">
                 <SubHeading>{scenario.name}</SubHeading>
                 <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
@@ -714,7 +714,7 @@ function Distribution({ profile }: { profile: CountryProfile }) {
           ["P50", p50],
           ["P90", p90],
         ].map(([label, value]) => (
-          <div key={label as string} className="rounded-lg border border-border bg-muted/40 py-2">
+          <div key={label as string} className="border-t border-border pt-2">
             <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</dt>
             <dd className="text-sm font-bold tabular-nums text-foreground">
               {(value as number).toFixed(1)}%

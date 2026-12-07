@@ -62,28 +62,28 @@ function buildScenarios(rating: CountryRating): Scenario[] {
       score: Math.max(0, Math.round((s - 0.7) * 10) / 10),
       probability: down,
       note: "Dégradation du momentum sans rupture du cadre macro.",
-      tone: "border-red-500/30 bg-red-500/5",
+      tone: "border-red-500/70",
     },
     {
       name: "Base Case",
       score: s,
       probability: base,
       note: "Trajectoire centrale du modèle, politiques inchangées.",
-      tone: "border-blue-500/30 bg-blue-500/5",
+      tone: "border-blue-500/70",
     },
     {
       name: "Upside",
       score: Math.min(10, Math.round((s + 0.6) * 10) / 10),
       probability: up,
       note: "Déclencheurs de révision haussière atteints sur deux piliers.",
-      tone: "border-emerald-500/30 bg-emerald-500/5",
+      tone: "border-emerald-500/70",
     },
     {
       name: "Stress",
       score: Math.max(0, Math.round((s - 1.6) * 10) / 10),
       probability: stress,
       note: "Choc externe combiné à une perte d'accès au financement.",
-      tone: "border-border bg-muted/50",
+      tone: "border-muted-foreground/40",
     },
   ];
 }
@@ -326,7 +326,7 @@ export function NotationRiskTab({ profile }: { profile: CountryProfile }) {
         <SectionCard title={numbered(6, "Scenario-Implied Scores")}>
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             {scenarios.map((scenario) => (
-              <div key={scenario.name} className={cn("rounded-lg border p-3", scenario.tone)}>
+              <div key={scenario.name} className={cn("border-t-2 pt-3", scenario.tone)}>
                 <SubHeading>{scenario.name}</SubHeading>
                 <p className="mt-1 text-xl font-bold tabular-nums text-foreground">
                   {scenario.score.toFixed(1)}
@@ -389,7 +389,7 @@ export function NotationRiskTab({ profile }: { profile: CountryProfile }) {
                 hint: "module 5 attendu",
               },
             ].map((tile) => (
-              <div key={tile.label} className="rounded-lg border border-border bg-muted/40 p-3">
+              <div key={tile.label} className="border-t border-border pt-3">
                 <p className="text-[11px] leading-tight text-muted-foreground">{tile.label}</p>
                 <p className="mt-1 text-base font-bold tabular-nums text-foreground">{tile.value}</p>
                 <p className="mt-0.5 text-[10px] leading-tight text-muted-foreground">{tile.hint}</p>
