@@ -313,7 +313,7 @@ function ThemeDetailView({ theme, onBack }: { theme: ThemeDetail; onBack: () => 
               const sample = theme.countryCodes[0];
               const history = getStaticHistory(sample, indicator.code);
               return (
-                <li key={indicator.code} className="rounded-lg border border-border bg-muted/40 p-3">
+                <li key={indicator.code} className="border-t border-border pt-3">
                   <SubHeading>{indicator.name}</SubHeading>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
                     {indicator.code} · {indicator.unit}
