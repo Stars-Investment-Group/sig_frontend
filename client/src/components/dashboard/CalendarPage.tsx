@@ -1,10 +1,7 @@
 import { useMemo, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Flag } from "@/components/Flag";
 import {
-  Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, Filter, Download,
-  Landmark, BarChart3, TrendingUp, AlertTriangle, List, LayoutGrid,
+  Calendar as CalendarIcon, ChevronLeft, ChevronRight, Download, List, LayoutGrid,
 } from "lucide-react";
 import { exportCsv } from "@/utils/exportCsv";
 import { useI18n } from "@/lib/i18n";
@@ -16,38 +13,51 @@ import {
 import { useCalendarEvents } from "@/api/calendar";
 import { sourceAttr } from "@/api/useApiData";
 import { BandeauMaquette } from "@/components/common/BandeauMaquette";
+import { cn } from "@/lib/utils";
 
 /* =========================================================================
  * Calendar — Calendrier des publications & événements macroéconomiques.
  * Données statiques illustratives (frontend), en attente du backend gouverné.
+ *
+ * Mise en page « agenda » (2026-12-08) : un seul tableau à colonnes fixes,
+ * regroupé par jour, comme les agendas économiques des sites financiers.
+ * Avant, chaque jour était une carte et chaque événement une ligne libre :
+ * les valeurs « Préc. / Prév. » ne tombaient jamais dans la même colonne et
+ * le badge d'importance passait sous la ligne sur téléphone. L'importance est
+ * désormais une jauge à trois barres, de largeur fixe, qui ne se replie pas.
  * ========================================================================= */
 
-/*
- * Les evenements vivent dans `@/data/calendar` : la page et la carte
- * « Upcoming Events » de l'accueil lisent la meme liste. Les alias locaux
- * evitent de renommer trente references dans le rendu.
- */
 type Importance = EventImportance;
 type Category = EventCategory;
 type EcoEvent = CalendarEvent;
-const CATEGORY_META: Record<Category, { label: string; color: string; icon: typeof Landmark }> = {
-  Monetary: { label: "Monétaire", color: "#3B82F6", icon: Landmark },
-  Inflation: { label: "Inflation", color: "#EF4444", icon: TrendingUp },
-  Growth: { label: "Croissance", color: "#22C55E", icon: BarChart3 },
-  Employment: { label: "Emploi", color: "#8B5CF6", icon: BarChart3 },
-  Fiscal: { label: "Fiscal", color: "#F59E0B", icon: Landmark },
-  Trade: { label: "Commerce", color: "#14B8A6", icon: BarChart3 },
-};
 
-const IMPORTANCE_STYLE: Record<Importance, string> = {
-  High: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400",
-  Medium: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400",
-  Low: "bg-muted text-muted-foreground",
+const CATEGORY_META: Record<Category, { label: string; color: string }> = {
+  Monetary: { label: "Monétaire", color: "#3B82F6" },
+  Inflation: { label: "Inflation", color: "#EF4444" },
+  Growth: { label: "Croissance", color: "#22C55E" },
+  Employment: { label: "Emploi", color: "#8B5CF6" },
+  Fiscal: { label: "Fiscal", color: "#F59E0B" },
+  Trade: { label: "Commerce", color: "#14B8A6" },
 };
 
 const IMPORTANCE_LABEL: Record<Importance, string> = { High: "Élevée", Medium: "Moyenne", Low: "Faible" };
+/** Nombre de barres pleines de la jauge, et leur couleur. */
+const IMPORTANCE_JAUGE: Record<Importance, { pleines: number; couleur: string }> = {
+  High: { pleines: 3, couleur: "bg-red-500" },
+  Medium: { pleines: 2, couleur: "bg-amber-500" },
+  Low: { pleines: 1, couleur: "bg-muted-foreground" },
+};
 
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+
+/* Colonnes du tableau (écran large) : heure, catégorie, événement,
+   précédent, prévision, impact. Partagées par l'en-tête et les lignes. */
+const COLONNES = "md:grid md:grid-cols-[3.5rem_7.5rem_minmax(0,1fr)_6rem_8rem_3rem] md:items-center md:gap-4";
+
+/** « lundi 3 août » -> « Lundi 3 août » : seule la première lettre, pas le mois. */
+function majuscule(texte: string) {
+  return texte.charAt(0).toUpperCase() + texte.slice(1);
+}
 
 function startOfMonth(year: number, month: number) {
   return new Date(year, month, 1);
@@ -71,11 +81,23 @@ export function CalendarPage() {
       evenements.data
         .filter((e) => (catFilter === "all" ? true : e.category === catFilter))
         .filter((e) => (impFilter === "all" ? true : e.importance === impFilter))
-        .sort((a, b) => a.date.localeCompare(b.date)),
+        .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)),
     [catFilter, impFilter, evenements.data]
   );
 
   const highCount = filtered.filter((e) => e.importance === "High").length;
+  const monetaryCount = filtered.filter((e) => e.category === "Monetary").length;
+  const prochain = filtered[0];
+
+  const parJour = useMemo(() => {
+    const groupes: [string, EcoEvent[]][] = [];
+    for (const e of filtered) {
+      const dernier = groupes[groupes.length - 1];
+      if (dernier && dernier[0] === e.date) dernier[1].push(e);
+      else groupes.push([e.date, [e]]);
+    }
+    return groupes;
+  }, [filtered]);
 
   const handleExport = () => {
     exportCsv(
@@ -107,31 +129,34 @@ export function CalendarPage() {
   while (cells.length % 7 !== 0) cells.push(null);
 
   return (
-    <div className="space-y-6" {...sourceAttr(evenements.fromApi)}>
+    <div className="space-y-5" {...sourceAttr(evenements.fromApi)}>
       {/* ===== En-tête ===== */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
             <CalendarIcon className="h-6 w-6 text-primary" /> {t("page.calendar.title")}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("page.calendar.subtitle")}
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("page.calendar.subtitle")}</p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
-            <button
-              onClick={() => setView("list")}
-              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${view === "list" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
-            >
-              <List className="h-3.5 w-3.5" /> Liste
-            </button>
-            <button
-              onClick={() => setView("month")}
-              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${view === "month" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" /> Mois
-            </button>
+          <div role="radiogroup" aria-label="Affichage" className="flex items-center rounded-md bg-muted p-0.5">
+            {([
+              ["list", "Agenda", List],
+              ["month", "Mois", LayoutGrid],
+            ] as const).map(([v, label, Icone]) => (
+              <button
+                key={v}
+                role="radio"
+                aria-checked={view === v}
+                onClick={() => setView(v)}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors",
+                  view === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Icone className="h-3.5 w-3.5" /> {label}
+              </button>
+            ))}
           </div>
           <button
             onClick={handleExport}
@@ -143,46 +168,46 @@ export function CalendarPage() {
         </div>
       </div>
 
-      {/* ===== Bandeau ===== */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <SummaryCard label="Événements à venir" value={String(filtered.length)} icon={CalendarIcon} color="#3B82F6" />
-        <SummaryCard label="Haute importance" value={String(highCount)} icon={AlertTriangle} color="#EF4444" />
-        <SummaryCard label="Décisions monétaires" value={String(filtered.filter((e) => e.category === "Monetary").length)} icon={Landmark} color="#8B5CF6" />
-        <SummaryCard label="Horizon" value="30 jours" icon={Clock} color="#22C55E" />
+      {/* ===== Chiffres clés : une seule bande, séparée par des filets ===== */}
+      {/* L'espace d'un pixel laisse voir le fond `bg-border` : des filets
+          entre les cases, sur deux colonnes comme sur quatre. */}
+      <div className="card-surface grid grid-cols-2 gap-px overflow-hidden bg-border lg:grid-cols-4 [&>*]:bg-card">
+        <Chiffre label="À venir" valeur={String(filtered.length)} />
+        <Chiffre label="Importance élevée" valeur={String(highCount)} />
+        <Chiffre label="Décisions monétaires" valeur={String(monetaryCount)} />
+        <div className="px-4 py-3">
+          <p className="text-xs text-muted-foreground">Prochain</p>
+          <p className="mt-1 truncate text-sm font-semibold text-foreground">
+            {prochain
+              ? `${new Date(prochain.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })} · ${prochain.time}`
+              : "—"}
+          </p>
+        </div>
       </div>
 
-      {/* ===== Filtres ===== */}
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Filter className="h-3.5 w-3.5" /> Filtres
-        </span>
-        <select
-          value={catFilter}
-          onChange={(e) => setCatFilter(e.target.value as Category | "all")}
-          className="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground focus:outline-none"
-        >
-          <option value="all">Toutes catégories</option>
-          {Object.entries(CATEGORY_META).map(([k, v]) => (
-            <option key={k} value={k}>{v.label}</option>
-          ))}
-        </select>
-        <select
-          value={impFilter}
-          onChange={(e) => setImpFilter(e.target.value as Importance | "all")}
-          className="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground focus:outline-none"
-        >
-          <option value="all">Toutes importances</option>
-          <option value="High">Élevée</option>
-          <option value="Medium">Moyenne</option>
-          <option value="Low">Faible</option>
-        </select>
+      {/* ===== Filtres : pastilles ===== */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Pastille active={catFilter === "all"} onClick={() => setCatFilter("all")}>Toutes</Pastille>
+        {(Object.keys(CATEGORY_META) as Category[]).map((c) => (
+          <Pastille key={c} active={catFilter === c} onClick={() => setCatFilter(catFilter === c ? "all" : c)}>
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: CATEGORY_META[c].color }} />
+            {CATEGORY_META[c].label}
+          </Pastille>
+        ))}
+        <span className="mx-1.5 h-5 w-px bg-border" aria-hidden="true" />
+        {(["High", "Medium", "Low"] as Importance[]).map((imp) => (
+          <Pastille key={imp} active={impFilter === imp} onClick={() => setImpFilter(impFilter === imp ? "all" : imp)}>
+            <Jauge importance={imp} />
+            {IMPORTANCE_LABEL[imp]}
+          </Pastille>
+        ))}
       </div>
 
       {/* ===== Vue Mois ===== */}
       {view === "month" && (
-        <Card className="card-surface overflow-hidden">
-          <CardHeader className="flex flex-row items-center justify-between border-b border-border px-5 py-4">
-            <CardTitle className="text-base font-semibold capitalize text-foreground">{monthLabel}</CardTitle>
+        <section className="card-surface overflow-hidden">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <h2 className="text-base font-semibold capitalize text-foreground">{monthLabel}</h2>
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setCursor(new Date(year, month - 1, 1))}
@@ -205,10 +230,10 @@ export function CalendarPage() {
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
-          </CardHeader>
+          </div>
           <div className="grid grid-cols-7 border-b border-border bg-muted/40">
             {DAYS.map((d) => (
-              <div key={d} className="px-3 py-2 text-center text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <div key={d} className="px-2 py-2 text-center text-xs font-medium text-muted-foreground">
                 {d}
               </div>
             ))}
@@ -219,31 +244,34 @@ export function CalendarPage() {
               return (
                 <div
                   key={i}
-                  className={`min-h-[96px] border-b border-r border-border/60 p-2 ${day ? "hover:bg-accent/30" : "bg-muted/20"}`}
+                  className={cn(
+                    "min-h-[72px] border-b border-r border-border/60 p-1.5 sm:min-h-[96px] sm:p-2",
+                    day ? "hover:bg-accent/30" : "bg-muted/20"
+                  )}
                 >
                   {day && (
                     <>
-                      <div className="mb-1 flex items-center justify-between">
-                        <span className="text-xs font-semibold text-foreground">{day}</span>
-                        {dayEvents.length > 0 && (
-                          <span className="rounded-full bg-primary/15 px-1.5 text-[10px] font-semibold text-primary">
-                            {dayEvents.length}
-                          </span>
+                      <span
+                        className={cn(
+                          "mb-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs tabular-nums",
+                          dayEvents.length ? "bg-primary/10 font-semibold text-primary" : "text-foreground"
                         )}
-                      </div>
+                      >
+                        {day}
+                      </span>
                       <div className="space-y-1">
                         {dayEvents.slice(0, 3).map((e, j) => (
                           <div
                             key={j}
-                            className="truncate rounded border-l-2 bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground"
-                            style={{ borderColor: CATEGORY_META[e.category].color }}
-                            title={e.title}
+                            className="flex items-center gap-1.5 truncate rounded-sm bg-muted/60 px-1.5 py-0.5 text-[10px] text-foreground"
+                            title={`${e.time} · ${e.title}`}
                           >
-                            {e.title}
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: CATEGORY_META[e.category].color }} />
+                            <span className="hidden truncate sm:inline">{e.title}</span>
                           </div>
                         ))}
                         {dayEvents.length > 3 && (
-                          <p className="text-[10px] text-muted-foreground">+{dayEvents.length - 3} autres</p>
+                          <p className="text-[10px] text-muted-foreground">+{dayEvents.length - 3}</p>
                         )}
                       </div>
                     </>
@@ -252,65 +280,45 @@ export function CalendarPage() {
               );
             })}
           </div>
-        </Card>
+        </section>
       )}
 
-      {/* ===== Vue Liste ===== */}
+      {/* ===== Vue Agenda ===== */}
       {view === "list" && (
-        <div className="space-y-3">
-          {Object.entries(
-            filtered.reduce<Record<string, EcoEvent[]>>((acc, e) => {
-              (acc[e.date] ??= []).push(e);
-              return acc;
-            }, {})
-          ).map(([date, items]) => {
-            const d = new Date(date);
-            const dayLabel = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-            return (
-              <Card key={date} className="card-surface overflow-hidden">
-                <div className="flex items-center gap-3 border-b border-border bg-muted/30 px-5 py-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    <CalendarIcon className="h-4 w-4" />
-                  </span>
-                  <span className="text-sm font-semibold capitalize text-foreground">{dayLabel}</span>
-                  <span className="ml-auto text-xs text-muted-foreground">{items.length} événement{items.length > 1 ? "s" : ""}</span>
-                </div>
-                <div className="divide-y divide-border/60">
-                  {items.map((e, i) => {
-                    const Cat = CATEGORY_META[e.category];
-                    const CatIcon = Cat.icon;
-                    return (
-                      <div key={i} className="flex flex-wrap items-center gap-3 px-5 py-3 hover:bg-accent/30">
-                        <span className="w-12 shrink-0 font-mono text-sm tabular-nums text-muted-foreground">{e.time}</span>
-                        <span className="h-8 w-8 shrink-0 rounded-full" style={{ background: `${Cat.color}22`, display: "grid", placeItems: "center" }}>
-                          <CatIcon className="h-4 w-4" style={{ color: Cat.color }} />
-                        </span>
-                        <div className="min-w-[180px] flex-1">
-                          <p className="text-sm font-medium text-foreground">{e.title}</p>
-                          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <Flag code={e.flag} size={13} /> {e.country} · {Cat.label}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-4 text-xs">
-                          {e.previous && <span className="text-muted-foreground">Préc. <span className="font-semibold text-foreground">{e.previous}</span></span>}
-                          {e.forecast && <span className="text-muted-foreground">Prév. <span className="font-semibold text-primary">{e.forecast}</span></span>}
-                        </div>
-                        <Badge className={IMPORTANCE_STYLE[e.importance]}>{IMPORTANCE_LABEL[e.importance]}</Badge>
-                      </div>
-                    );
-                  })}
-                </div>
-              </Card>
-            );
-          })}
+        <section className="card-surface overflow-hidden">
+          <div className={cn("hidden border-b border-border bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground", COLONNES)}>
+            <span>Heure</span>
+            <span>Catégorie</span>
+            <span>Événement</span>
+            <span className="text-right">Préc.</span>
+            <span className="text-right">Prév.</span>
+            <span className="text-center">Impact</span>
+          </div>
+
+          {parJour.map(([date, items]) => (
+            <div key={date}>
+              <div className="flex items-baseline gap-2 border-b border-border bg-muted/20 px-4 py-2">
+                <span className="text-sm font-semibold text-foreground">
+                  {majuscule(new Date(date).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }))}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  · {items.length} événement{items.length > 1 ? "s" : ""}
+                </span>
+              </div>
+              <ul className="divide-y divide-border/60 border-b border-border last:border-b-0">
+                {items.map((e, i) => (
+                  <LigneEvenement key={i} e={e} />
+                ))}
+              </ul>
+            </div>
+          ))}
+
           {filtered.length === 0 && (
-            <Card className="card-surface">
-              <CardContent className="py-12 text-center text-sm text-muted-foreground">
-                Aucun événement ne correspond aux filtres sélectionnés.
-              </CardContent>
-            </Card>
+            <p className="py-12 text-center text-sm text-muted-foreground">
+              Aucun événement ne correspond aux filtres sélectionnés.
+            </p>
           )}
-        </div>
+        </section>
       )}
 
       <BandeauMaquette />
@@ -318,18 +326,93 @@ export function CalendarPage() {
   );
 }
 
-function SummaryCard({ label, value, icon: Icon, color }: { label: string; value: string; icon: typeof Clock; color: string }) {
+/** Une ligne d'agenda : tableau sur écran large, fiche compacte sur téléphone. */
+function LigneEvenement({ e }: { e: EcoEvent }) {
+  const cat = CATEGORY_META[e.category];
   return (
-    <Card className="card-surface">
-      <CardContent className="flex items-center gap-3 p-4">
-        <span className="flex h-10 w-10 items-center justify-center rounded-md" style={{ background: `${color}1a`, color }}>
-          <Icon className="h-5 w-5" />
+    <li className={cn("px-4 py-3 transition-colors hover:bg-accent/30", COLONNES)}>
+      {/* Téléphone : heure et catégorie, jauge à droite, sur une même ligne */}
+      <div className="flex items-center justify-between gap-3 md:contents">
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="font-mono tabular-nums md:text-sm">{e.time}</span>
+          <span className="flex items-center gap-1.5 md:hidden">
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: cat.color }} />
+            {cat.label}
+          </span>
         </span>
-        <div>
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="text-lg font-bold tabular-nums text-foreground">{value}</p>
-        </div>
-      </CardContent>
-    </Card>
+        <span className="hidden items-center gap-2 text-sm text-muted-foreground md:flex">
+          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: cat.color }} />
+          {cat.label}
+        </span>
+        <span className="md:hidden">
+          <Jauge importance={e.importance} />
+        </span>
+      </div>
+
+      <div className="mt-1 min-w-0 md:mt-0">
+        <p className="text-sm font-medium text-foreground">{e.title}</p>
+        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Flag code={e.flag} size={13} /> {e.country}
+        </p>
+      </div>
+
+      {/* Téléphone : valeurs sur une ligne ; écran large : deux colonnes alignées */}
+      <div className="mt-1.5 flex gap-4 text-xs text-muted-foreground md:hidden">
+        {e.previous && <span>Préc. <span className="font-semibold text-foreground">{e.previous}</span></span>}
+        {e.forecast && <span>Prév. <span className="font-semibold text-primary">{e.forecast}</span></span>}
+      </div>
+      <span className="hidden text-right text-sm font-semibold tabular-nums text-foreground md:block">
+        {e.previous ?? <span className="font-normal text-muted-foreground">—</span>}
+      </span>
+      <span className="hidden text-right text-sm font-semibold tabular-nums text-primary md:block">
+        {e.forecast ?? <span className="font-normal text-muted-foreground">—</span>}
+      </span>
+      <span className="hidden justify-center md:flex">
+        <Jauge importance={e.importance} />
+      </span>
+    </li>
+  );
+}
+
+/** Jauge d'importance à trois barres : largeur fixe, ne passe jamais à la ligne. */
+function Jauge({ importance }: { importance: Importance }) {
+  const { pleines, couleur } = IMPORTANCE_JAUGE[importance];
+  const label = `Importance ${IMPORTANCE_LABEL[importance].toLowerCase()}`;
+  return (
+    <span role="img" aria-label={label} title={label} className="inline-flex h-3.5 shrink-0 items-end gap-0.5">
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className={cn("w-1 rounded-[1px]", i < pleines ? couleur : "bg-border")}
+          style={{ height: `${6 + i * 4}px` }}
+        />
+      ))}
+    </span>
+  );
+}
+
+function Chiffre({ label, valeur }: { label: string; valeur: string }) {
+  return (
+    <div className="px-4 py-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-xl font-bold tabular-nums text-foreground">{valeur}</p>
+    </div>
+  );
+}
+
+function Pastille({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+        active
+          ? "border-primary bg-primary/10 text-primary"
+          : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
+      )}
+    >
+      {children}
+    </button>
   );
 }
