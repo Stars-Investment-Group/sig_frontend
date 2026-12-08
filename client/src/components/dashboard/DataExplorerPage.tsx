@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Flag } from "@/components/Flag";
+import { STATIC_COUNTRIES } from "@/data/mockData";
 import {
   Select,
   SelectContent,
@@ -18,14 +19,22 @@ import { sourceAttr } from "@/api/useApiData";
 import { useI18n } from "@/lib/i18n";
 import { libelleFrequence } from "@/lib/libelles";
 
-/* Échantillon de données Côte d'Ivoire — Croissance du PIB réel (g.a.) 2015–2024 */
+/* Croissance du PIB réel (g.a.) du pays choisi dans le sélecteur. */
 
 /**
  * Millesimes reels issus du jeu statique : une ligne par periode, avec la
  * valeur du dernier millesime, celle du millesime precedent, et le nombre de
  * revisions connues. Alimente par `getVintages` (module 3).
  */
-const EXPLORER_COUNTRY = "CIV";
+/**
+ * Pays proposes par le selecteur. Le choix pilote la serie, le drapeau et le
+ * nom affiches : auparavant le selecteur ne commandait rien, le drapeau
+ * ivoirien etait ecrit en dur et les chiffres restaient ceux de la Cote
+ * d'Ivoire quand on choisissait le Senegal.
+ */
+const EXPLORER_COUNTRIES = ["CIV", "SEN", "GHA"] as const;
+const nomPays = (code: string) =>
+  STATIC_COUNTRIES.find((c) => c.code === code)?.name ?? code;
 const EXPLORER_INDICATOR = "real_gdp_growth";
 
 /*
@@ -126,7 +135,8 @@ export function DataExplorerPage() {
   const [exportFormat, setExportFormat] = useState<ExportFormat>("CSV");
   const [expanded, setExpanded] = useState(false);
 
-  const serie = useExplorerSeries(EXPLORER_COUNTRY, EXPLORER_INDICATOR);
+  const [pays, setPays] = useState<string>(EXPLORER_COUNTRIES[0]);
+  const serie = useExplorerSeries(pays, EXPLORER_INDICATOR);
   const { chart, vintageRows } = serie.data;
 
   const visibleRows = expanded ? vintageRows : vintageRows.slice(0, INITIAL_ROWS);
@@ -148,7 +158,7 @@ export function DataExplorerPage() {
     if (!includeMeta) return base;
     return base.map((row) => ({
       indicator: "Croissance du PIB réel (g.a.)",
-      countryCode: EXPLORER_COUNTRY,
+      countryCode: pays,
       unit: "%",
       source: "IMF - WEO",
       ...row,
@@ -202,6 +212,8 @@ export function DataExplorerPage() {
       {/* ===== Barre de filtres ===== */}
       <FilterBar
         onExport={handleDownload}
+        pays={pays}
+        onPays={setPays}
         source={serie.data.source}
         frequency={serie.data.frequency}
         range={serie.data.range}
@@ -219,8 +231,8 @@ export function DataExplorerPage() {
             </Badge>
           </div>
           <p className="mt-2 inline-flex items-center gap-1.5 text-sm">
-            <Flag code={EXPLORER_COUNTRY} size={16} />
-            <span className="font-medium text-foreground">Côte d&apos;Ivoire</span>
+            <Flag code={pays} size={16} />
+            <span className="font-medium text-foreground">{nomPays(pays)}</span>
           </p>
           <p className="text-xs text-muted-foreground">IMF - World Economic Outlook</p>
 
@@ -678,11 +690,15 @@ function qualityDesc(name: string): string {
 /* ============ Filter Bar ============ */
 function FilterBar({
   onExport,
+  pays,
+  onPays,
   source,
   frequency,
   range,
 }: {
   onExport: () => void;
+  pays: string;
+  onPays: (code: string) => void;
   source: string;
   frequency: ExplorerSeries["frequency"];
   range: ExplorerSeries["range"];
@@ -704,17 +720,21 @@ function FilterBar({
 
         <div>
           <Label>Pays / Région</Label>
-          <Select defaultValue="ci">
+          <Select value={pays} onValueChange={onPays}>
             <SelectTrigger className="mt-1 h-9 text-xs">
-              <span className="inline-flex items-center gap-1.5">
-                <Flag code="CIV" size={14} />
-                <SelectValue />
-              </span>
+              <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ci">Côte d'Ivoire</SelectItem>
-              <SelectItem value="sn">Sénégal</SelectItem>
-              <SelectItem value="gh">Ghana</SelectItem>
+              {/* Le drapeau est dans chaque option : la valeur affichée
+                  reprend celui du pays choisi. */}
+              {EXPLORER_COUNTRIES.map((code) => (
+                <SelectItem key={code} value={code}>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Flag code={code} size={14} />
+                    {nomPays(code)}
+                  </span>
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
