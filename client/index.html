@@ -3,6 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Sans cette ligne, le navigateur demande /favicon.ico, qui n'existe pas :
+         un 404 a chaque chargement. Le fichier est dans client/public/, donc copie
+         tel quel dans le build. Ne pas pointer vers /vite.svg : seul le serveur
+         de dev le sert, il ferait 404 en production. -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>SIG Global Macro Tracker</title>
     <meta
       name="description"

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Le globe Lucide de la barre laterale, dans le bleu sidebar-primary :
+       hsl(215 85% 32%) sur onglet clair, hsl(215 85% 62%) sur onglet sombre.
+       Pas de double tiret dans ce commentaire : le XML l'interdit et l'icone
+       entiere cesse de s'afficher. -->
+  <style>
+    g { stroke: #0C4697; }
+    @media (prefers-color-scheme: dark) { g { stroke: #4C90F0; } }
+  </style>
+  <g>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+    <path d="M2 12h20" />
+  </g>
+</svg>
