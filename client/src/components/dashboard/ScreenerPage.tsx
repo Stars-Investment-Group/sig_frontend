@@ -1,11 +1,9 @@
 import { useMemo, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Flag } from "@/components/Flag";
 import { Sparkline } from "@/components/dashboard/Sparkline";
 import {
-  SlidersHorizontal, Search, RotateCcw, TrendingUp, TrendingDown, Minus,
-  ArrowUpDown, Download, Filter, CheckCircle2, GitCompare,
+  SlidersHorizontal, Search, RotateCcw, ArrowUp, ArrowDown, ArrowUpDown, Download,
+  GitCompare, X, SearchX,
 } from "lucide-react";
 import { exportCsv } from "@/utils/exportCsv";
 import { useI18n } from "@/lib/i18n";
@@ -16,10 +14,19 @@ import { useUniverseSources } from "@/api/universeSources";
 import { sourceAttr } from "@/api/useApiData";
 import type { ProfileSources } from "@/data/countryProfile";
 import { BandeauMaquette } from "@/components/common/BandeauMaquette";
+import { CurseurPlage } from "@/components/common/CurseurPlage";
+import { cn } from "@/lib/utils";
 
 /* =========================================================================
  * Screener — Filtre avancé multi-critères sur les pays.
  * Données statiques illustratives (frontend), en attente du backend gouverné.
+ *
+ * Mise en page (2026-12-08) : les filtres passent en barre au-dessus d'un
+ * tableau pleine largeur. La colonne de gauche prenait un quart de l'écran,
+ * si bien que le tableau tronquait la colonne « Score SIG » et coupait les
+ * noms de pays en deux lignes ; sur téléphone, il fallait faire défiler tous
+ * les filtres avant de voir un seul résultat. Les critères chiffrés se
+ * déplient à la demande, chacun avec un curseur à deux poignées.
  * ========================================================================= */
 
 /**
@@ -75,22 +82,21 @@ function buildRows(src: ProfileSources): ScreenRow[] {
   });
 }
 
-const REGIME_FR: Record<string, string> = {
-  Expansion: "Expansion",
-  Recovery: "Récupération",
-  Transition: "Transition",
-  Recession: "Récession",
+const REGIME_META: Record<string, { label: string; dot: string }> = {
+  Expansion: { label: "Expansion", dot: "bg-blue-500" },
+  Recovery: { label: "Récupération", dot: "bg-green-500" },
+  Transition: { label: "Transition", dot: "bg-amber-500" },
+  Recession: { label: "Récession", dot: "bg-red-500" },
 };
-const REGIME_CLS: Record<string, string> = {
-  Expansion: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400",
-  Recovery: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400",
-  Transition: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400",
-  Recession: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400",
+const RISK_META: Record<ScreenRow["risk"], { label: string; dot: string }> = {
+  low: { label: "Faible", dot: "bg-green-500" },
+  medium: { label: "Moyen", dot: "bg-amber-500" },
+  high: { label: "Élevé", dot: "bg-red-500" },
 };
-const RISK_CLS: Record<string, string> = {
-  low: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400",
-  medium: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400",
-  high: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400",
+const TREND_COLOR: Record<ScreenRow["trend"], string> = {
+  Improving: "#22C55E",
+  Deteriorating: "#EF4444",
+  Stable: "#64748B",
 };
 
 /** La planche P3 compare de deux à huit pays. */
@@ -98,13 +104,16 @@ const MAX_COMPARE = 8;
 
 type NumericKey = "growth" | "inflation" | "fiscal" | "external" | "score";
 
-const CRITERIA_LABELS: { key: NumericKey; label: string; unit: string; step: number }[] = [
-  { key: "growth", label: "Croissance PIB", unit: "%", step: 1 },
-  { key: "inflation", label: "Inflation", unit: "%", step: 1 },
-  { key: "score", label: "Score SIG", unit: "", step: 5 },
-  { key: "fiscal", label: "Solde budgétaire", unit: "% PIB", step: 1 },
-  { key: "external", label: "Solde courant", unit: "% PIB", step: 1 },
+const CRITERIA_LABELS: { key: NumericKey; label: string; court: string; unit: string; step: number }[] = [
+  { key: "growth", label: "Croissance PIB", court: "Croiss.", unit: "%", step: 1 },
+  { key: "inflation", label: "Inflation", court: "Infl.", unit: "%", step: 1 },
+  { key: "score", label: "Score SIG", court: "Score", unit: "", step: 5 },
+  { key: "fiscal", label: "Solde budgétaire", court: "Solde budg.", unit: "% PIB", step: 1 },
+  { key: "external", label: "Solde courant", court: "Solde cour.", unit: "% PIB", step: 1 },
 ];
+
+/** Ordre des colonnes chiffrées : le score d'abord, c'est le tri par défaut. */
+const ORDRE_COLONNES: NumericKey[] = ["score", "growth", "inflation", "fiscal", "external"];
 
 /** Bornes arrondies vers l'exterieur, calculees sur les lignes affichees. */
 function buildCriteria(rows: ScreenRow[]) {
@@ -115,6 +124,14 @@ function buildCriteria(rows: ScreenRow[]) {
     // Une plage nulle rendrait le curseur inutilisable.
     return { ...c, min, max: max > min ? max : min + c.step };
   });
+}
+
+/** « -3.2 » -> « −3,2 % » : virgule décimale et vrai signe moins. */
+function pct(v: number) {
+  return `${v.toFixed(1).replace(".", ",").replace("-", "−")} %`;
+}
+function borne(v: number) {
+  return String(v).replace("-", "−");
 }
 
 export function ScreenerPage() {
@@ -139,6 +156,7 @@ export function ScreenerPage() {
     for (const c of criteria) init[c.key] = [c.min, c.max];
     return init;
   });
+  const [criteresOuverts, setCriteresOuverts] = useState(false);
   // La comparaison accepte de deux à huit pays : on plafonne ici plutôt que
   // de laisser /compare en ignorer silencieusement une partie.
   const [selected, setSelected] = useState<string[]>([]);
@@ -153,6 +171,11 @@ export function ScreenerPage() {
           ? prev
           : [...prev, code]
     );
+
+  const resetPlage = (key: NumericKey) => {
+    const c = criteria.find((x) => x.key === key);
+    if (c) setRanges((p) => ({ ...p, [key]: [c.min, c.max] }));
+  };
 
   const reset = () => {
     setSelected([]);
@@ -188,11 +211,14 @@ export function ScreenerPage() {
     );
   };
 
+  const plagesActives = criteria.filter(
+    (c) => ranges[c.key][0] !== c.min || ranges[c.key][1] !== c.max
+  );
   const activeFilters =
     (query ? 1 : 0) +
     (regimeFilter !== "all" ? 1 : 0) +
     (riskFilter !== "all" ? 1 : 0) +
-    criteria.filter((c) => ranges[c.key][0] !== c.min || ranges[c.key][1] !== c.max).length;
+    plagesActives.length;
 
   const toggleSort = (key: NumericKey) => {
     if (sortKey === key) setSortDesc((d) => !d);
@@ -202,226 +228,349 @@ export function ScreenerPage() {
     }
   };
 
+  // « Score SIG » -> « score SIG » : seule l'initiale passe en minuscule.
+  const labelTri = CRITERIA_LABELS.find((c) => c.key === sortKey)?.label ?? "";
+  const libelleTri = labelTri.charAt(0).toLowerCase() + labelTri.slice(1);
+
+  /* Régime et risque : dans la barre sur grand écran, dans le panneau
+     dépliable sur téléphone. Un seul rendu, placé deux fois. */
+  const filtresRegimeRisque = (
+    <>
+      <label className="sr-only" htmlFor="screener-regime">Régime</label>
+      <select
+        id="screener-regime"
+        value={regimeFilter}
+        onChange={(e) => setRegimeFilter(e.target.value)}
+        className={cn(
+          "h-8 rounded-md border bg-card px-2.5 text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          regimeFilter === "all" ? "border-border text-foreground" : "border-primary text-primary"
+        )}
+      >
+        <option value="all">Tous les régimes</option>
+        {regimes.map((r) => (
+          <option key={r} value={r}>{REGIME_META[r]?.label ?? r}</option>
+        ))}
+      </select>
+      <div role="radiogroup" aria-label="Niveau de risque" className="flex items-center rounded-md bg-muted p-0.5">
+        {(["all", "low", "medium", "high"] as const).map((r) => (
+          <button
+            key={r}
+            role="radio"
+            aria-checked={riskFilter === r}
+            onClick={() => setRiskFilter(r)}
+            className={cn(
+              "rounded-sm px-2.5 py-1 text-xs font-medium transition-colors",
+              riskFilter === r ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {r === "all" ? "Tous risques" : RISK_META[r].label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+
   return (
-    <div className="space-y-6" {...sourceAttr(sources.fromApi)}>
+    <div className={cn("space-y-4", selected.length > 0 && "pb-20")} {...sourceAttr(sources.fromApi)}>
       {/* ===== En-tête ===== */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
             <SlidersHorizontal className="h-6 w-6 text-primary" /> {t("page.screener.title")}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("page.screener.subtitle")}
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("page.screener.subtitle")}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <button onClick={reset} className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground hover:bg-accent">
-            <RotateCcw className="h-3.5 w-3.5" /> Réinitialiser
-          </button>
-          <button
-            onClick={handleExport}
-            disabled={!filtered.length}
-            className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
-          >
-            <Download className="h-3.5 w-3.5" /> Exporter
-          </button>
-        </div>
+        <button
+          onClick={handleExport}
+          disabled={!filtered.length}
+          className="flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50"
+        >
+          <Download className="h-3.5 w-3.5" /> Exporter
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
-        {/* ===== Panneau de filtres ===== */}
-        <Card className="card-surface lg:col-span-1">
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <Filter className="h-4 w-4 text-primary" /> Critères
-            </CardTitle>
-            {activeFilters > 0 && (
-              <Badge className="bg-primary/15 text-primary border-primary/30">{activeFilters} actif{activeFilters > 1 ? "s" : ""}</Badge>
+      {/* ===== Barre de filtres ===== */}
+      <div className="card-surface p-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-0 flex-1 sm:max-w-[14rem]">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Nom du pays"
+              aria-label="Rechercher un pays"
+              className="h-8 w-full rounded-md border border-border bg-card pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </div>
+          <div className="hidden items-center gap-2 md:flex">{filtresRegimeRisque}</div>
+          <button
+            onClick={() => setCriteresOuverts((v) => !v)}
+            aria-expanded={criteresOuverts}
+            aria-controls="screener-criteres"
+            className={cn(
+              "flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors",
+              criteresOuverts || plagesActives.length
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
             )}
-          </CardHeader>
-          <CardContent className="space-y-5">
-            {/* Recherche */}
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Recherche</label>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Nom du pays…"
-                  className="w-full rounded-lg border border-border bg-card py-2 pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                />
-              </div>
-            </div>
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Critères chiffrés</span>
+            <span className="md:hidden">Filtres</span>
+            {/* Sur téléphone le bouton porte tous les filtres, sur grand
+                écran seulement les plages. */}
+            <span className="md:hidden">{activeFilters - (query ? 1 : 0) > 0 && ` · ${activeFilters - (query ? 1 : 0)}`}</span>
+            <span className="hidden md:inline">{plagesActives.length > 0 && ` · ${plagesActives.length}`}</span>
+          </button>
+          {activeFilters > 0 && (
+            <button
+              onClick={reset}
+              className="ml-auto flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Réinitialiser</span>
+            </button>
+          )}
+        </div>
 
-            {/* Régime */}
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Régime</label>
-              <select
-                value={regimeFilter}
-                onChange={(e) => setRegimeFilter(e.target.value)}
-                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none"
-              >
-                <option value="all">Tous les régimes</option>
-                {regimes.map((r) => (
-                  <option key={r} value={r}>{REGIME_FR[r] ?? r}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Risque */}
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Niveau de risque</label>
-              <div className="flex gap-1.5">
-                {(["all", "low", "medium", "high"] as const).map((r) => (
-                  <button
-                    key={r}
-                    onClick={() => setRiskFilter(r)}
-                    className={`flex-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
-                      riskFilter === r ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:bg-accent"
-                    }`}
-                  >
-                    {r === "all" ? "Tous" : r === "low" ? "Faible" : r === "medium" ? "Moyen" : "Élevé"}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Plages numériques */}
-            {criteria.map((c) => {
-              const [lo, hi] = ranges[c.key];
-              return (
-                <div key={c.key}>
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <label className="text-xs font-medium text-muted-foreground">{c.label}</label>
-                    <span className="text-xs tabular-nums text-foreground">{lo} – {hi}{c.unit && ` ${c.unit}`}</span>
-                  </div>
-                  <div className="space-y-1">
-                    <input
-                      type="range" min={c.min} max={c.max} step={1} value={lo}
-                      onChange={(e) => setRanges((p) => ({ ...p, [c.key]: [+e.target.value, Math.max(+e.target.value, p[c.key][1])] }))}
-                      className="w-full accent-primary"
-                      aria-label={`${c.label} minimum`}
-                    />
-                    <input
-                      type="range" min={c.min} max={c.max} step={1} value={hi}
-                      onChange={(e) => setRanges((p) => ({ ...p, [c.key]: [Math.min(p[c.key][0], +e.target.value), +e.target.value] }))}
-                      className="w-full accent-primary"
-                      aria-label={`${c.label} maximum`}
+        {criteresOuverts && (
+          <div id="screener-criteres" className="mt-2.5 border-t border-border px-1.5 pt-3">
+            <div className="mb-4 flex flex-wrap items-center gap-2 md:hidden">{filtresRegimeRisque}</div>
+            <div className="grid grid-cols-1 gap-x-6 gap-y-4 pb-1 sm:grid-cols-2 lg:grid-cols-5">
+              {criteria.map((c) => {
+                const [lo, hi] = ranges[c.key];
+                return (
+                  <div key={c.key}>
+                    <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
+                      <span className="truncate font-medium text-muted-foreground" title={c.label}>{c.label}</span>
+                      <span className="whitespace-nowrap font-mono tabular-nums text-foreground">
+                        {borne(lo)} – {borne(hi)}{c.unit && ` ${c.unit}`}
+                      </span>
+                    </div>
+                    <CurseurPlage
+                      min={c.min}
+                      max={c.max}
+                      valeur={[lo, hi]}
+                      onChange={(v) => setRanges((p) => ({ ...p, [c.key]: v }))}
+                      label={c.label}
                     />
                   </div>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-
-        {/* ===== Résultats ===== */}
-        <div className="space-y-4 lg:col-span-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              <span className="font-semibold text-foreground">{filtered.length}</span> pays correspondant{filtered.length > 1 ? "s" : ""} aux critères
-            </p>
-            <div className="flex items-center gap-3">
-              <p className="text-xs text-muted-foreground">
-                {selected.length === 0
-                  ? `Sélectionnez 2 à ${MAX_COMPARE} pays à comparer`
-                  : `${selected.length} sélectionné${selected.length > 1 ? "s" : ""}${selected.length >= MAX_COMPARE ? ", maximum atteint" : ""}`}
-              </p>
-              {selected.length >= 2 ? (
-                <Link
-                  href={`/compare?codes=${selected.join(",")}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-                >
-                  <GitCompare className="h-3.5 w-3.5" /> Comparer
-                </Link>
-              ) : (
-                <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground">
-                  <GitCompare className="h-3.5 w-3.5" /> Comparer
-                </span>
-              )}
+                );
+              })}
             </div>
           </div>
-
-          <Card className="card-surface overflow-hidden">
-            <div className="tableau-long">
-              <table className="w-full text-sm">
-                <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <th className="th-collant w-9 px-3 py-3" aria-label="Sélection" />
-                    <th className="th-collant px-4 py-3 font-medium">Pays</th>
-                    <th className="th-collant px-4 py-3 font-medium">Régime</th>
-                    <th className="th-collant px-4 py-3 text-center font-medium">Risque</th>
-                    {criteria.map((c) => (
-                      <th key={c.key} className="th-collant px-4 py-3 text-right font-medium">
-                        <button onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 hover:text-foreground">
-                          {c.label}
-                          <ArrowUpDown className={`h-3 w-3 ${sortKey === c.key ? "text-primary" : ""}`} />
-                        </button>
-                      </th>
-                    ))}
-                    <th className="th-collant px-4 py-3 text-center font-medium">Tendance</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map((r) => (
-                    <tr key={r.code} className="border-b border-border/60 last:border-0 hover:bg-accent/30">
-                      <td className="px-3 py-2.5">
-                        <input
-                          type="checkbox"
-                          checked={selected.includes(r.code)}
-                          onChange={() => toggleSelected(r.code)}
-                          disabled={!selected.includes(r.code) && selected.length >= MAX_COMPARE}
-                          className="h-3.5 w-3.5 accent-primary disabled:opacity-30"
-                          aria-label={`Comparer ${r.name}`}
-                        />
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <Link
-                          href={`/countries/${r.code}`}
-                          className="flex items-center gap-2.5 hover:underline"
-                        >
-                          <Flag code={r.code} size={18} />
-                          <span>
-                            <span className="block font-medium text-foreground">{r.name}</span>
-                            <span className="block text-xs text-muted-foreground">{r.region}</span>
-                          </span>
-                        </Link>
-                      </td>
-                      <td className="px-4 py-2.5"><Badge className={REGIME_CLS[r.regime]}>{REGIME_FR[r.regime]}</Badge></td>
-                      <td className="px-4 py-2.5 text-center">
-                        <Badge className={RISK_CLS[r.risk]}>{r.risk === "low" ? "Faible" : r.risk === "medium" ? "Moyen" : "Élevé"}</Badge>
-                      </td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-foreground">{r.growth.toFixed(1)}%</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-foreground">{r.inflation.toFixed(1)}%</td>
-                      <td className="px-4 py-2.5 text-right">
-                        <span className="font-bold tabular-nums text-foreground">{r.score}</span>
-                      </td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{r.fiscal.toFixed(1)}%</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{r.external.toFixed(1)}%</td>
-                      <td className="px-4 py-2.5">
-                        <div className="flex justify-center">
-                          <Sparkline data={r.spark} color={r.trend === "Improving" ? "#22C55E" : r.trend === "Deteriorating" ? "#EF4444" : "#64748B"} width={64} height={22} />
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {filtered.length === 0 && (
-                    <tr>
-                      <td colSpan={9} className="px-4 py-12 text-center text-sm text-muted-foreground">
-                        <CheckCircle2 className="mx-auto mb-2 h-6 w-6 opacity-40" />
-                        Aucun pays ne correspond aux critères sélectionnés.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        </div>
+        )}
       </div>
 
+      {/* ===== Résultat et filtres actifs ===== */}
+      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        <span>
+          <span className="font-semibold text-foreground">{filtered.length} pays</span> sur {rows.length} · tri par {libelleTri}
+        </span>
+        {regimeFilter !== "all" && (
+          <PastilleActive onRetirer={() => setRegimeFilter("all")}>
+            {REGIME_META[regimeFilter]?.label ?? regimeFilter}
+          </PastilleActive>
+        )}
+        {riskFilter !== "all" && (
+          <PastilleActive onRetirer={() => setRiskFilter("all")}>
+            Risque {RISK_META[riskFilter as ScreenRow["risk"]].label.toLowerCase()}
+          </PastilleActive>
+        )}
+        {plagesActives.map((c) => (
+          <PastilleActive key={c.key} onRetirer={() => resetPlage(c.key)}>
+            {c.label} {borne(ranges[c.key][0])} – {borne(ranges[c.key][1])}{c.unit && ` ${c.unit}`}
+          </PastilleActive>
+        ))}
+      </div>
+
+      {/* ===== Tableau (grand écran) ===== */}
+      <section className="card-surface hidden overflow-hidden lg:block">
+        <div className="tableau-long">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-muted-foreground">
+                <th className="th-collant w-10 px-3 py-2.5" aria-label="Sélection" />
+                <th className="th-collant px-3 py-2.5 font-medium">Pays</th>
+                <th className="th-collant px-3 py-2.5 font-medium">Régime</th>
+                <th className="th-collant px-3 py-2.5 font-medium">Risque</th>
+                {ORDRE_COLONNES.map((key) => {
+                  const c = CRITERIA_LABELS.find((x) => x.key === key)!;
+                  const actif = sortKey === key;
+                  const Icone = actif ? (sortDesc ? ArrowDown : ArrowUp) : ArrowUpDown;
+                  return (
+                    <th
+                      key={key}
+                      className="th-collant px-3 py-2.5 text-right font-medium"
+                      aria-sort={actif ? (sortDesc ? "descending" : "ascending") : "none"}
+                    >
+                      <button
+                        onClick={() => toggleSort(key)}
+                        title={c.label}
+                        className={cn("inline-flex items-center gap-1 whitespace-nowrap hover:text-foreground", actif && "text-foreground")}
+                      >
+                        {c.court}
+                        <Icone className={cn("h-3 w-3", actif ? "text-primary" : "opacity-50")} />
+                      </button>
+                    </th>
+                  );
+                })}
+                <th className="th-collant px-3 py-2.5 font-medium">Tendance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((r) => {
+                const coche = selected.includes(r.code);
+                return (
+                  <tr
+                    key={r.code}
+                    className={cn("border-b border-border/60 last:border-0", coche ? "bg-primary/5" : "hover:bg-accent/30")}
+                  >
+                    <td className="px-3 py-2.5">
+                      <CaseComparer code={r.code} nom={r.name} coche={coche} plein={selected.length >= MAX_COMPARE} basculer={toggleSelected} />
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5">
+                      <Link href={`/countries/${r.code}`} className="group flex items-center gap-2.5">
+                        <Flag code={r.code} size={18} />
+                        <span className="font-medium text-foreground group-hover:underline">{r.name}</span>
+                        <span className="hidden shrink-0 text-xs text-muted-foreground xl:inline">{r.region}</span>
+                      </Link>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5"><Point dot={REGIME_META[r.regime]?.dot} label={REGIME_META[r.regime]?.label ?? r.regime} /></td>
+                    <td className="whitespace-nowrap px-3 py-2.5"><Point dot={RISK_META[r.risk].dot} label={RISK_META[r.risk].label} /></td>
+                    <td className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-foreground">{r.score}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs tabular-nums text-foreground">{pct(r.growth)}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs tabular-nums text-foreground">{pct(r.inflation)}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs tabular-nums text-muted-foreground">{pct(r.fiscal)}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs tabular-nums text-muted-foreground">{pct(r.external)}</td>
+                    <td className="px-3 py-2.5">
+                      <Sparkline data={r.spark} color={TREND_COLOR[r.trend]} width={64} height={22} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {filtered.length === 0 && <AucunResultat onReset={reset} />}
+      </section>
+
+      {/* ===== Liste (téléphone et tablette) ===== */}
+      <section className="card-surface overflow-hidden lg:hidden">
+        <ul className="divide-y divide-border">
+          {filtered.map((r) => {
+            const coche = selected.includes(r.code);
+            return (
+              <li key={r.code} className={cn("flex items-center gap-3 px-3 py-3", coche && "bg-primary/5")}>
+                <CaseComparer code={r.code} nom={r.name} coche={coche} plein={selected.length >= MAX_COMPARE} basculer={toggleSelected} />
+                <Link href={`/countries/${r.code}`} className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Flag code={r.code} size={16} />
+                      <span className="truncate text-sm font-semibold text-foreground">{r.name}</span>
+                    </span>
+                    <span className="font-mono text-sm font-semibold tabular-nums text-foreground">{r.score}</span>
+                  </div>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                    <span className={cn("h-1.5 w-1.5 rounded-full", REGIME_META[r.regime]?.dot)} />
+                    {REGIME_META[r.regime]?.label ?? r.regime}
+                    <span aria-hidden="true">·</span>
+                    risque {RISK_META[r.risk].label.toLowerCase()}
+                    <span aria-hidden="true">·</span>
+                    PIB {pct(r.growth)}
+                    <span aria-hidden="true">·</span>
+                    infl. {pct(r.inflation)}
+                  </p>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        {filtered.length === 0 && <AucunResultat onReset={reset} />}
+      </section>
+
       <BandeauMaquette />
+
+      {/* ===== Barre de comparaison flottante =====
+           Elle apparaît dès le premier pays coché ; le bouton ne s'active
+           qu'à partir de deux, la comparaison n'ayant pas de sens à un. */}
+      {selected.length > 0 && (
+        <div className="fixed inset-x-0 bottom-4 z-30 flex justify-center px-4" role="region" aria-label="Comparaison">
+          <div className="flex items-center gap-3 rounded-full border border-border bg-popover py-1.5 pl-4 pr-1.5 text-sm text-foreground shadow-lg">
+            <span className="whitespace-nowrap">
+              {selected.length} pays sélectionné{selected.length > 1 ? "s" : ""}
+              {selected.length >= MAX_COMPARE && <span className="text-muted-foreground"> · maximum</span>}
+            </span>
+            <button onClick={() => setSelected([])} className="text-xs text-muted-foreground hover:text-foreground">
+              Effacer
+            </button>
+            {selected.length >= 2 ? (
+              <Link
+                href={`/compare?codes=${selected.join(",")}`}
+                className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+              >
+                <GitCompare className="h-3.5 w-3.5" /> Comparer
+              </Link>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3.5 py-1.5 text-xs font-medium text-muted-foreground">
+                Encore 1 pays
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- Helpers ---------- */
+
+function CaseComparer({
+  code, nom, coche, plein, basculer,
+}: { code: string; nom: string; coche: boolean; plein: boolean; basculer: (code: string) => void }) {
+  return (
+    <input
+      type="checkbox"
+      checked={coche}
+      onChange={() => basculer(code)}
+      disabled={!coche && plein}
+      className="h-4 w-4 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-30"
+      aria-label={`Comparer ${nom}`}
+    />
+  );
+}
+
+function Point({ dot, label }: { dot?: string; label: string }) {
+  return (
+    <span className="flex items-center gap-1.5 text-sm text-foreground">
+      <span className={cn("h-2 w-2 shrink-0 rounded-full", dot ?? "bg-muted-foreground")} />
+      {label}
+    </span>
+  );
+}
+
+function PastilleActive({ children, onRetirer }: { children: React.ReactNode; onRetirer: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card py-0.5 pl-2.5 pr-1 text-xs text-foreground">
+      {children}
+      <button
+        onClick={onRetirer}
+        aria-label={`Retirer le filtre ${typeof children === "string" ? children : ""}`.trim()}
+        className="rounded-full p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </span>
+  );
+}
+
+function AucunResultat({ onReset }: { onReset: () => void }) {
+  return (
+    <div className="px-4 py-12 text-center text-sm text-muted-foreground">
+      <SearchX className="mx-auto mb-2 h-6 w-6 opacity-50" />
+      Aucun pays ne correspond aux critères sélectionnés.
+      <button onClick={onReset} className="mt-2 block w-full text-xs font-medium text-primary hover:underline">
+        Réinitialiser les filtres
+      </button>
     </div>
   );
 }

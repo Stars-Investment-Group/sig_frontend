@@ -255,6 +255,59 @@
   transition: none !important;
 }
 
+/* ------------------------------------------------ curseur de plage
+ * Deux curseurs natifs superposés (components/common/CurseurPlage.tsx) :
+ * leurs rails sont transparents et laissent passer la souris, seules les
+ * poignées la captent. Sans `pointer-events: none` sur l'input, le curseur
+ * du dessus avalerait tous les clics et l'autre poignée serait inatteignable. */
+.curseur-plage input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  pointer-events: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.curseur-plage input[type="range"]::-webkit-slider-runnable-track {
+  background: transparent;
+}
+.curseur-plage input[type="range"]::-moz-range-track {
+  background: transparent;
+}
+.curseur-plage input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  pointer-events: auto;
+  width: 16px;
+  height: 16px;
+  margin-top: 0;
+  border-radius: 9999px;
+  border: 2px solid hsl(var(--primary));
+  background: hsl(var(--card));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+  cursor: grab;
+}
+.curseur-plage input[type="range"]::-moz-range-thumb {
+  pointer-events: auto;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  border: 2px solid hsl(var(--primary));
+  background: hsl(var(--card));
+  cursor: grab;
+}
+.curseur-plage input[type="range"]:focus-visible {
+  outline: none;
+}
+.curseur-plage input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.4);
+}
+.curseur-plage input[type="range"]:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.4);
+}
+
 /* ------------------------------------------------ réduire les animations
  * Quand l'ordinateur ou le téléphone demande moins de mouvement (réglage
  * d'accessibilité, aussi utile contre le mal des transports), les animations
