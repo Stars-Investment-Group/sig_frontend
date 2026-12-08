@@ -51,6 +51,9 @@
   /* Sidebar claire — conforme aux maquettes de reference */
   --sidebar-background: 0 0% 100%;
   --sidebar-foreground: 215 28% 25%;
+  /* Recopie en dur dans client/public/favicon.svg (#0C4697) : une icone
+     d'onglet ne lit pas les variables CSS. Changer ce bleu, c'est changer
+     aussi le favicon. */
   --sidebar-primary: 215 85% 32%;
   --sidebar-primary-foreground: 0 0% 100%;
   --sidebar-accent: 214 100% 96%;
@@ -103,6 +106,9 @@
   /* Sidebar — légèrement plus profonde que le fond de page, mais reste navy */
   --sidebar-background: 214 72% 8%;  /* #071020 */
   --sidebar-foreground: 214 20% 90%;
+  /* Recopie en dur dans client/public/favicon.svg (#4C90F0, bloc
+     prefers-color-scheme: dark). Changer ce bleu, c'est changer aussi
+     le favicon. */
   --sidebar-primary: 215 85% 62%;
   --sidebar-primary-foreground: 0 0% 100%;
   --sidebar-accent: 214 40% 16%;
