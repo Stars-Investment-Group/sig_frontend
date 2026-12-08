@@ -418,15 +418,19 @@ function FiscalExternalChart() {
   const values = data.map((d) => [d.fiscal, d.current]).flat();
   const min = Math.min(...values) - 1, max = 1, range = max - min;
   const iw = W - pad.left - pad.right, ih = H - pad.top - pad.bottom;
-  const x = (i: number) => pad.left + (i / (data.length - 1)) * iw;
+  // Une colonne par annee, barres centrees dedans : avec x(0) = pad.left la
+  // premiere barre recouvrait les graduations et la derniere debordait.
+  const x = (i: number) => pad.left + ((i + 0.5) / data.length) * iw;
   const y = (v: number) => pad.top + ((max - v) / range) * ih;
   const zeroY = y(0);
+  // Barres negatives : le haut de la barre est la ligne zero, pas la valeur.
+  // En SVG l'axe y descend, donc le haut est le plus petit des deux y.
   const barW = (iw / data.length) * 0.3;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
       {[-3,-2,-1,0].map((g)=>{ const gy = y(g); return (<g key={g}><line x1={pad.left} x2={W-pad.right} y1={gy} y2={gy} className="stroke-border" strokeDasharray="3 3" /><text x={pad.left-5} y={gy+3} textAnchor="end" fontSize="9" className="fill-muted-foreground tabular-nums">{g}%</text></g>); })}
       <line x1={pad.left} x2={W-pad.right} y1={zeroY} y2={zeroY} stroke="#94A3B8" />
-      {data.map((d,i)=>(<g key={d.year}><rect x={x(i)-barW-2} y={y(Math.min(0,d.fiscal))} width={barW} height={Math.abs(zeroY-y(d.fiscal))} fill="#EF4444" rx={2} /><rect x={x(i)+2} y={y(Math.min(0,d.current))} width={barW} height={Math.abs(zeroY-y(d.current))} fill="#F59E0B" rx={2} /><text x={x(i)} y={H-10} textAnchor="middle" fontSize="9" className="fill-muted-foreground">{d.year}</text></g>))}
+      {data.map((d,i)=>(<g key={d.year}><rect x={x(i)-barW-2} y={Math.min(zeroY, y(d.fiscal))} width={barW} height={Math.abs(zeroY-y(d.fiscal))} fill="#EF4444" rx={2} /><rect x={x(i)+2} y={Math.min(zeroY, y(d.current))} width={barW} height={Math.abs(zeroY-y(d.current))} fill="#F59E0B" rx={2} /><text x={x(i)} y={H-10} textAnchor="middle" fontSize="9" className="fill-muted-foreground">{d.year}</text></g>))}
       <g transform={`translate(${pad.left}, ${pad.top-4})`}><rect x={0} y={-7} width={10} height={10} fill="#EF4444" rx={2} /><text x={15} y={3} fontSize="9" className="fill-muted-foreground">Fiscal</text><rect x={60} y={-7} width={10} height={10} fill="#F59E0B" rx={2} /><text x={75} y={3} fontSize="9" className="fill-muted-foreground">Solde courant</text></g>
     </svg>
   );
@@ -478,7 +482,7 @@ function CocoaBarChart() {
   const y = (v: number) => pad.top + ((maxV - v) / maxV) * ih;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
-      {[0,1,2,3].map((g)=>{ const gy = pad.top + (g/3)*ih; return (<g key={g}><line x1={pad.left} x2={W-pad.right} y1={gy} y2={gy} className="stroke-border" strokeDasharray="3 3" /><text x={pad.left-5} y={gy+3} textAnchor="end" fontSize="9" className="fill-muted-foreground tabular-nums">{g}</text></g>); })}
+      {[0,1,2,3].map((g)=>{ const gy = y(g); return (<g key={g}><line x1={pad.left} x2={W-pad.right} y1={gy} y2={gy} className="stroke-border" strokeDasharray="3 3" /><text x={pad.left-5} y={gy+3} textAnchor="end" fontSize="9" className="fill-muted-foreground tabular-nums">{g}</text></g>); })}
       {data.map((d,i)=>(<g key={d.year}><rect x={x(i)-bw*0.35} y={y(d.production)} width={bw*0.3} height={H-pad.bottom-y(d.production)} fill="#2563EB" rx={2} /><rect x={x(i)+bw*0.05} y={y(d.exports)} width={bw*0.3} height={H-pad.bottom-y(d.exports)} fill="#F59E0B" rx={2} /><text x={x(i)} y={H-10} textAnchor="middle" fontSize="9" className="fill-muted-foreground">{d.year}</text></g>))}
       <g transform={`translate(${pad.left}, ${pad.top-4})`}><rect x={0} y={-7} width={10} height={10} fill="#2563EB" rx={2} /><text x={15} y={3} fontSize="9" className="fill-muted-foreground">Production</text><rect x={90} y={-7} width={10} height={10} fill="#F59E0B" rx={2} /><text x={105} y={3} fontSize="9" className="fill-muted-foreground">Exports</text></g>
     </svg>

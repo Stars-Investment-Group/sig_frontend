@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Flag } from "@/components/Flag";
 import {
   Landmark, Percent, ArrowUpRight, ArrowDownRight, Minus, Calendar, Building2,
-  Radio, Activity, Clock,
+  Activity, Clock,
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { type Tone } from "@/data/policy";
@@ -56,9 +56,6 @@ export function PolicyTrackerPage() {
             {t("page.policy.subtitle")}
           </p>
         </div>
-        <p className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Radio className="h-3 w-3" aria-hidden="true" /> Live · Normalisation mondiale
-        </p>
       </div>
 
       {/* ===== Bandeau global ===== */}
