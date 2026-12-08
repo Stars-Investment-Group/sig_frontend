@@ -51,7 +51,7 @@ export function SummaryTab({ profile }: { profile: CountryProfile }) {
             ))}
           </ul>
           <a
-            href="#house-view"
+            href={`/countries/${profile.country.code}/qualitative`}
             className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
           >
             Lire la vue complète
