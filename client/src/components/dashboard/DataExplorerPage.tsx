@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, Calendar, Download, Share2, Star, Check, Info, ExternalLink, ChevronDown, TrendingUp, TrendingDown, LineChart, BarChart3, AreaChart, ScatterChart, Settings2 } from "lucide-react";
+import { ArrowRight, Calendar, Download, Share2, Star, Check, Info, ChevronDown, TrendingUp, TrendingDown, LineChart, BarChart3, AreaChart, ScatterChart, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -429,9 +429,6 @@ export function DataExplorerPage() {
             Croissance annuelle du PIB réel, en monnaie locale constante. Les valeurs de prévision
             sont produites par le FMI et peuvent différer des notes pays.
           </p>
-          <a href="#" className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-            Voir la méthodologie complète <ExternalLink className="h-3 w-3" />
-          </a>
         </div>
 
         <div className={SECTION_PADDING}>
@@ -522,9 +519,6 @@ export function DataExplorerPage() {
             <p className="mt-1 text-[11px] text-muted-foreground">
               Cet indicateur sera accessible via l&apos;API du module 10.
             </p>
-            <a href="#" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-              Documentation API <ExternalLink className="h-3 w-3" />
-            </a>
           </div>
         </div>
       </section>
@@ -639,9 +633,6 @@ export function DataExplorerPage() {
             <span className="text-xs text-muted-foreground">Score global</span>
             <span className="text-lg font-bold tabular-nums text-foreground">95/100</span>
           </div>
-          <a href="#" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-            Notre cadre de qualité des données <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
         </div>
       </section>
 
@@ -654,9 +645,6 @@ export function DataExplorerPage() {
             d&apos;un rebasage. Les valeurs de prévision sont grisées sur le graphe et portent
             l&apos;indicateur <code className="text-foreground">isForecast</code> dans les données.
           </p>
-          <a href="#" className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-            Voir toutes les notes <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
         </div>
 
         <div className={SECTION_PADDING}>

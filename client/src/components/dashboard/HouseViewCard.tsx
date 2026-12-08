@@ -1,9 +1,10 @@
-﻿import { Target, ArrowRight } from "lucide-react";
+﻿import { Target } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
 /**
  * Carte éditoriale — SIG House View (maquette p08_global_impl).
- * Icône cible + titre en haut, paragraphe au milieu, lien en bas.
+ * Icône cible + titre en haut, paragraphe dessous. Le lien « Voir la vue
+ * complète » a été retiré : il pointait vers une ancre qui n'existe pas.
  */
 export function HouseViewCard() {
   const { t } = useI18n();
@@ -24,15 +25,6 @@ export function HouseViewCard() {
       <p className="mt-3 flex-1 text-xs leading-relaxed text-slate-600 dark:text-muted-foreground">
         {t("house.summary")}
       </p>
-
-      {/* Lien en bas */}
-      <a
-        href="#house-view"
-        className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-      >
-        {t("house.link")}
-        <ArrowRight className="h-3.5 w-3.5 rtl:-scale-x-100" aria-hidden="true" />
-      </a>
     </div>
   );
 }
