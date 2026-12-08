@@ -434,7 +434,11 @@ export default function AppLayout({
       {/* ===== Zone droite ===== */}
       <div
         className={cn(
-          "transition-[padding] duration-300",
+          // Colonne de hauteur écran au minimum : sur une page courte, le
+          // contenu prend la place libre et le pied de page reste en bas,
+          // au lieu de remonter au milieu de l'écran. Sur une page longue,
+          // rien ne change : il suit le contenu, sans rester collé à l'écran.
+          "flex min-h-screen flex-col transition-[padding] duration-300",
           collapsed ? "lg:pl-[64px] pl-0" : "lg:pl-[240px] pl-0"
         )}
       >
@@ -502,7 +506,7 @@ export default function AppLayout({
         </header>
 
         {/* Contenu principal — grille 12 colonnes responsive, p-6 */}
-        <main className="mx-auto max-w-[1600px] p-4 md:p-6" {...accesAttr}>
+        <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 md:p-6" {...accesAttr}>
           {children}
         </main>
 
