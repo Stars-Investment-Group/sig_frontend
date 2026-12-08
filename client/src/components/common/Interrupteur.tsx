@@ -33,7 +33,7 @@ export const Interrupteur = React.forwardRef<
     <SwitchPrimitives.Thumb
       className={cn(
         "pointer-events-none block h-[18px] w-[18px] rounded-full bg-white shadow-sm",
-        "transition-transform duration-300 ease-[cubic-bezier(0.3,1.4,0.5,1)]",
+        "transition-transform duration-300 [transition-timing-function:cubic-bezier(0.3,1.4,0.5,1)]",
         "data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0"
       )}
     />
