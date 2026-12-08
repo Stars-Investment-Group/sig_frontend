@@ -265,7 +265,10 @@ function AppearanceTab() {
               return (
                 <button
                   key={opt.id}
-                  onClick={() => setTheme(opt.id)}
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setTheme(opt.id, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+                  }}
                   className={`flex flex-col items-center gap-2 rounded-md border p-4 transition-colors ${
                     active ? "border-primary bg-primary/5 ring-1 ring-primary/20" : "border-border bg-card hover:bg-accent"
                   }`}

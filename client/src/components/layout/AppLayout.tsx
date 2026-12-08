@@ -274,7 +274,7 @@ export default function AppLayout({
            Mobile    : hors-écran par défaut, glisse via translate-x */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-all duration-300",
+          "fixed inset-y-0 left-0 z-50 flex flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-[width,transform] duration-300",
           collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_EXPANDED,
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
@@ -434,7 +434,7 @@ export default function AppLayout({
       {/* ===== Zone droite ===== */}
       <div
         className={cn(
-          "transition-all duration-300",
+          "transition-[padding] duration-300",
           collapsed ? "lg:pl-[64px] pl-0" : "lg:pl-[240px] pl-0"
         )}
       >

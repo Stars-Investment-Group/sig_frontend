@@ -235,6 +235,26 @@
   }
 }
 
+/* ------------------------------------------------ bascule clair / sombre
+ * Le nouveau thème s'étend en cercle depuis le bouton cliqué (voir
+ * hooks/useTheme.ts). Le navigateur fait une capture avant / après ; on
+ * coupe son fondu par défaut pour ne garder que le cercle.
+ * Pendant la bascule, `theme-bascule` coupe aussi les transitions des
+ * éléments : sans cela, la barre latérale et les liens du menu refont leur
+ * propre fondu, en retard sur le reste de la page. Seule l'icône soleil /
+ * lune (`theme-icone`) garde son animation. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+.theme-bascule *:not(.theme-icone),
+.theme-bascule *::before,
+.theme-bascule *::after {
+  transition: none !important;
+}
+
 /* ------------------------------------------------ réduire les animations
  * Quand l'ordinateur ou le téléphone demande moins de mouvement (réglage
  * d'accessibilité, aussi utile contre le mal des transports), les animations
