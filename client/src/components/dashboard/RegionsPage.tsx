@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Flag } from "@/components/Flag";
 import {
   type RegionFilter,
@@ -81,10 +80,6 @@ export function RegionsPage() {
           <h1 className="text-2xl font-bold text-foreground">{t("page.regions.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("page.regions.subtitle")}</p>
         </div>
-        <Button size="sm" variant="outline" className="gap-2">
-          <span className="h-2 w-2 rounded-full bg-primary" />
-          Global Macro
-        </Button>
       </div>
 
       {/* ===== Section supérieure : cartes régionales ===== */}
