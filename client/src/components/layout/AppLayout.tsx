@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   Home,
@@ -251,6 +251,20 @@ export default function AppLayout({
   const isMobile = useIsMobile();
   const [collapsed, setCollapsed] = useState(false); // desktop : 240px ↔ 64px
   const [mobileOpen, setMobileOpen] = useState(false); // mobile : drawer
+
+  // Le tiroir se referme dès qu'on change de page : il restait ouvert par-dessus
+  // la page choisie, qu'il fallait fermer à la main. Échap le ferme aussi.
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location]);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const fermer = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", fermer);
+    return () => window.removeEventListener("keydown", fermer);
+  }, [mobileOpen]);
   const [overviewOpen, setOverviewOpen] = useState(true); // accordéon Overview ouvert par défaut
 
   const isActive = (href: string) =>
