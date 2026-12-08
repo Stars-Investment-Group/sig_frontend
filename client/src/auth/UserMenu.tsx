@@ -50,12 +50,15 @@ export function UserMenu() {
   if (status === "offline") {
     return (
       <div className="flex items-center border-l border-border pl-3 md:pl-4">
+        {/* « Démo » sur téléphone : le mot entier ne tenait pas dans l'en-tête
+            et sortait de l'écran, coupé en « DÉMONSTRAT ». */}
         <span
-          className="rounded-full border border-border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+          className="whitespace-nowrap rounded-full border border-border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
           title="Aucun backend n'est configuré : les pages réservées restent ouvertes et les chiffres sont illustratifs."
           data-session="offline"
         >
-          Démonstration
+          <span className="sm:hidden" aria-hidden="true">Démo</span>
+          <span className="sr-only sm:not-sr-only">Démonstration</span>
         </span>
       </div>
     );
@@ -81,10 +84,12 @@ export function UserMenu() {
           type="button"
           onClick={() => ouvrirConnexion({ next: location })}
           data-session="anonymous"
-          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
+          aria-label="Se connecter"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 sm:px-3"
         >
           <LogIn className="h-3.5 w-3.5" />
-          Se connecter
+          {/* Icône seule sur téléphone, pour la même raison que la pastille. */}
+          <span className="hidden sm:inline">Se connecter</span>
         </button>
       </div>
     );
