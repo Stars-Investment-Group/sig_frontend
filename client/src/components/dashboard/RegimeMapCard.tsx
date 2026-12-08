@@ -160,7 +160,13 @@ export function RegimeMapCard() {
               properties: { name: string };
             };
             return {
-              id: String(f.id),
+              // Trois entites du fond Natural Earth n'ont pas de code ISO
+              // numerique : N. Cyprus, Somaliland, Kosovo. String(undefined)
+              // leur donnait a toutes l'id "undefined", donc trois cles React
+              // identiques et un avertissement a chaque rendu. Le nom les
+              // distingue ; l'id reste absent de numericIndex, comme avant,
+              // donc elles restent grises « No Data ».
+              id: f.id != null ? String(f.id) : `sans-code:${f.properties?.name ?? ""}`,
               name: f.properties?.name ?? "",
               d: path(feature) ?? "",
               centroid: path.centroid(feature) as [number, number],
