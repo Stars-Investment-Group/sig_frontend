@@ -155,14 +155,6 @@ export function DashboardFooter() {
         <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
           {t("footer.confidenceNote")}
         </p>
-
-        <a
-          href="#methodologie"
-          className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-        >
-          Méthodologie et sources
-          <ArrowRight className="h-3.5 w-3.5" />
-        </a>
       </div>
 
       {/* ===== Mode d'emploi ===== */}
@@ -189,14 +181,6 @@ export function DashboardFooter() {
             );
           })}
         </ul>
-
-        <a
-          href="#guide"
-          className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-        >
-          Guide utilisateur
-          <ArrowRight className="h-3.5 w-3.5" />
-        </a>
       </div>
     </section>
   );

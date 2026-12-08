@@ -154,7 +154,7 @@ export function SummaryTab({ profile }: { profile: CountryProfile }) {
               ))}
           </ul>
           <a
-            href="#reviews"
+            href={`/countries/${profile.country.code}/notation`}
             className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
           >
             Voir les revues précédentes
@@ -416,7 +416,7 @@ export function SummaryTab({ profile }: { profile: CountryProfile }) {
           </dl>
 
           <a
-            href="#methodologie"
+            href={`/countries/${profile.country.code}/notation`}
             className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
           >
             Méthodologie et sources
@@ -438,13 +438,6 @@ export function SummaryTab({ profile }: { profile: CountryProfile }) {
               </li>
             ))}
           </ul>
-          <a
-            href="#guide"
-            className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-          >
-            Voir le guide
-            <ArrowRight className="h-3.5 w-3.5" />
-          </a>
         </SectionCard>
       </section>
     </div>

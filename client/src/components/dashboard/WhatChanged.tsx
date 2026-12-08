@@ -1,4 +1,3 @@
-import { ArrowRight } from "lucide-react";
 import { Flag } from "@/components/Flag";
 import { DeltaBadge } from "@/components/common/DeltaBadge";
 import { useI18n } from "@/lib/i18n";
@@ -43,13 +42,6 @@ export function WhatChanged() {
           <h2 className="text-base font-semibold text-foreground">{t("whatChanged.title")}</h2>
           <p className="text-xs text-muted-foreground">Révisions des 7 derniers jours</p>
         </div>
-        <a
-          href="#changes"
-          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-        >
-          Voir tous les changements
-          <ArrowRight className="h-3.5 w-3.5" />
-        </a>
       </div>
 
       <div className="overflow-x-auto">
