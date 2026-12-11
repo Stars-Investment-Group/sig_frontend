@@ -50,7 +50,7 @@ interface ThemeSeed {
 const SEEDS: ThemeSeed[] = [
   {
     code: "inflation_prices",
-    name: "Inflation & Prices",
+    name: "Inflation et prix",
     description: "Suivi de l'inflation et des prix",
     icon: "flame",
     color: "#EF4444",
@@ -60,7 +60,7 @@ const SEEDS: ThemeSeed[] = [
   },
   {
     code: "monetary_policy",
-    name: "Monetary Policy",
+    name: "Politique monétaire",
     description: "Orientation des banques centrales et conditions monétaires",
     icon: "landmark",
     color: "#2563EB",
@@ -71,7 +71,7 @@ const SEEDS: ThemeSeed[] = [
   },
   {
     code: "sovereign_risk",
-    name: "Sovereign Risk",
+    name: "Risque souverain",
     description: "Soutenabilité de la dette et prime de risque souverain",
     icon: "shield-alert",
     color: "#DC2626",
@@ -82,7 +82,7 @@ const SEEDS: ThemeSeed[] = [
   },
   {
     code: "external_trade",
-    name: "External Trade",
+    name: "Commerce extérieur",
     description: "Échanges extérieurs et balance commerciale",
     icon: "ship",
     color: "#0891B2",
@@ -92,7 +92,7 @@ const SEEDS: ThemeSeed[] = [
   },
   {
     code: "commodities",
-    name: "Commodities",
+    name: "Matières premières",
     description: "Matières premières agricoles, minières et énergétiques",
     icon: "wheat",
     color: "#D97706",
@@ -102,7 +102,7 @@ const SEEDS: ThemeSeed[] = [
   },
   {
     code: "business_climate",
-    name: "Business Climate",
+    name: "Climat des affaires",
     description: "Environnement des affaires, gouvernance et capital humain",
     icon: "building-2",
     color: "#7C3AED",
@@ -112,7 +112,7 @@ const SEEDS: ThemeSeed[] = [
   },
   {
     code: "political_stability",
-    name: "Political Stability",
+    name: "Stabilité politique",
     description: "Cycle électoral, gouvernance et risque politique",
     icon: "scale",
     color: "#64748B",
@@ -122,7 +122,7 @@ const SEEDS: ThemeSeed[] = [
   },
   {
     code: "growth_activity",
-    name: "Growth & Activity",
+    name: "Croissance et activité",
     description: "Croissance, production et demande intérieure",
     icon: "trending-up",
     color: "#059669",
@@ -161,6 +161,18 @@ const THRESHOLDS: Record<string, { max: number; label: string }> = {
   unemployment_rate: { max: 12, label: "Chômage" },
 };
 
+/** 9 -> « 9,0 % » : virgule, espace insecable, comme partout dans l'interface. */
+const pct = (v: number, decimales = 1) =>
+  `${v.toFixed(decimales).replace(".", ",").replace("-", "\u2212")}\u00a0%`;
+
+/** Le regime en francais : le message le citait tel que stocke, en anglais. */
+const REGIME_FR: Record<string, string> = {
+  Expansion: "expansion",
+  Recovery: "récupération",
+  Transition: "transition",
+  Recession: "récession",
+};
+
 function severityFor(value: number, threshold: number): ThemeSignalSeverity {
   const excess = value / threshold;
   if (excess >= 1.6) return "critical";
@@ -193,7 +205,7 @@ function buildSignals(seed: ThemeSeed, codes: string[]): ThemeSignal[] {
         severity: severityFor(latest.value, threshold.max),
         countryCode: code,
         countryName: country?.name ?? code,
-        message: `${threshold.label} à ${latest.value.toFixed(1)}%, au-dessus du seuil de ${threshold.max}%`,
+        message: `${threshold.label} à ${pct(latest.value)}, au-dessus du seuil de ${pct(threshold.max, 0)}`,
         triggeredAt: latest.releaseDate,
         isActive: true,
       });
@@ -211,7 +223,7 @@ function buildSignals(seed: ThemeSeed, codes: string[]): ThemeSignal[] {
       severity: profile.metrics.riskScore >= 65 ? "high" : "medium",
       countryCode: code,
       countryName: profile.country.name,
-      message: `Régime ${profile.regime.regime.toLowerCase()} en dégradation, risque ${profile.metrics.riskScore}/100`,
+      message: `Régime ${REGIME_FR[profile.regime.regime] ?? profile.regime.regime.toLowerCase()} en dégradation, risque ${profile.metrics.riskScore}/100`,
       triggeredAt: profile.lastUpdated.toISOString(),
       isActive: true,
     });
