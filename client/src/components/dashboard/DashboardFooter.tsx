@@ -1,3 +1,4 @@
+import { Link } from "wouter";
 import { useAlerts, type Severity } from "@/data/alerts";
 import {
   Activity,
@@ -107,13 +108,14 @@ export function DashboardFooter() {
           })}
         </ul>
 
-        <a
+        {/* Un <a> rechargeait toute l'application ; Link reste dans la page. */}
+        <Link
           href="/alerts"
           className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
         >
           Voir toutes les alertes
-          <ArrowRight className="h-3.5 w-3.5" />
-        </a>
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
       </div>
 
       {/* ===== Confiance et couverture ===== */}
@@ -125,7 +127,7 @@ export function DashboardFooter() {
         <div>
           <div className="mb-1.5 flex items-baseline justify-between">
             <span className="text-xs text-muted-foreground">Confiance globale</span>
-            <span className="text-sm font-bold tabular-nums text-foreground">{overall}%</span>
+            <span className="text-sm font-semibold tabular-nums text-foreground">{overall}{"\u00a0"}%</span>
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
             <div
@@ -139,7 +141,7 @@ export function DashboardFooter() {
           {coverage.map((item) => (
             <div key={item.label}>
               <dt className="text-[11px] leading-tight text-muted-foreground">{item.label}</dt>
-              <dd className="mt-0.5 text-xl font-bold tabular-nums text-foreground">
+              <dd className="mt-0.5 text-xl font-semibold tabular-nums text-foreground">
                 {item.value}
               </dd>
               <p className="text-[11px] text-muted-foreground">sur {item.target}</p>
@@ -147,7 +149,7 @@ export function DashboardFooter() {
           ))}
           <div>
             <dt className="text-[11px] leading-tight text-muted-foreground">Fraîcheur</dt>
-            <dd className="mt-0.5 text-xl font-bold tabular-nums text-foreground">95%</dd>
+            <dd className="mt-0.5 text-xl font-semibold tabular-nums text-foreground">95{"\u00a0"}%</dd>
             <p className="text-[11px] text-muted-foreground">dans les délais</p>
           </div>
         </dl>
@@ -166,9 +168,7 @@ export function DashboardFooter() {
             const Icon = GUIDE_ICON[feature.icon];
             return (
               <li key={feature.icon} className="flex items-start gap-2.5">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                  <Icon className="h-3.5 w-3.5" />
-                </span>
+                <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-foreground">
                     {t(`footer.guide.${feature.icon}`)}

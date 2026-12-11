@@ -1,10 +1,19 @@
 import { useMemo, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Download, Minus, Search, Star } from "lucide-react";
+import { Link } from "wouter";
+import { ArrowRight, ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Flag } from "@/components/Flag";
 import { Sparkline } from "@/components/dashboard/Sparkline";
-import { OutlookBadge } from "@/components/country/shared";
 import { useI18n } from "@/lib/i18n";
+import {
+  DYNAMIQUE,
+  PERSPECTIVE,
+  libelleRegime,
+  libelleRevenu,
+  nomPays,
+  nomRegion,
+  pourcentFr,
+} from "@/lib/libelles";
 import { buildScreenerRows, type ScreenerRow } from "@/data/screener";
 import { exportCsv } from "@/utils/exportCsv";
 import { cn } from "@/lib/utils";
@@ -12,31 +21,62 @@ import { cn } from "@/lib/utils";
 /**
  * Country Screener — planche P1.
  *
- * Trois ecarts a l'ancienne version, tous voulus par la maquette : les filtres
- * (region, revenu, regime, recherche), les colonnes manquantes (rang, region,
- * revenu, score de risque, outlook, etoile de suivi) et surtout la
- * **pagination** — le perimetre de la beta est de 208 pays, une table sans
- * pagination y serait inutilisable.
+ * Filtres (region, revenu, regime, recherche), rang, region, revenu, score de
+ * risque, perspective et pagination : le perimetre de la beta est de 208 pays,
+ * une table sans pagination y serait inutilisable. Les lignes sont derivees
+ * des profils pays, pas d'une liste ecrite a la main : le screener ne peut pas
+ * contredire la fiche pays qu'il pointe.
  *
- * Les lignes sont derivees des profils pays, pas d'une liste ecrite a la main :
- * elles suivent donc automatiquement le jeu de donnees, et le screener ne peut
- * plus contredire la fiche pays qu'il pointe.
+ * Refonte du 2026-12-11 :
+ *  - **huit pays par page** au lieu de treize : l'accueil donne un apercu,
+ *    la pagination garde les 24 accessibles, et la page Screener fait le reste ;
+ *  - une liste a colonnes sur grand ecran, des blocs de trois lignes au
+ *    telephone (le tableau de onze colonnes y defilait sur 767 px) ;
+ *  - tout en francais, **a l'affichage** : les filtres comparent toujours les
+ *    valeurs du contrat (`"Lower-Middle"`, `"Recession"`) ;
+ *  - l'etoile « Suivi » est retiree. Elle ne gardait rien : un clic colorait
+ *    l'etoile, la liste de suivi ne changeait pas, et tout s'effacait au
+ *    rechargement. Un bouton qui semble agir sans agir est pire qu'aucun.
  */
 
-const PAGE_SIZE = 13;
+const PAGE_SIZE = 8;
 
-const TREND_STYLE: Record<ScreenerRow["trend"], { Icon: typeof ArrowUpRight; cls: string }> = {
-  Improving: { Icon: ArrowUpRight, cls: "text-green-600 dark:text-green-500" },
-  Stable: { Icon: Minus, cls: "text-blue-600 dark:text-blue-400" },
-  Deteriorating: { Icon: ArrowDownRight, cls: "text-red-600 dark:text-red-400" },
+const SPARK: Record<ScreenerRow["trend"], string> = {
+  Improving: "#22C55E",
+  Stable: "#3B82F6",
+  Deteriorating: "#EF4444",
 };
 
 const RISK_TONE = (score: number) =>
   score <= 40
-    ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400"
+    ? "bg-green-500/10 text-green-700 dark:text-green-400"
     : score <= 60
-      ? "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400"
-      : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400";
+      ? "bg-amber-500/10 text-amber-700 dark:text-amber-400"
+      : "bg-red-500/10 text-red-700 dark:text-red-400";
+
+const COLONNES =
+  "lg:grid lg:grid-cols-[1.5rem_minmax(0,1.5fr)_minmax(0,1fr)_5rem_4.5rem_5rem_3.5rem_6rem_3.5rem] lg:items-center lg:gap-4";
+
+function Risque({ score }: { score: number }) {
+  return (
+    <span
+      className={cn("inline-block rounded-full px-1.5 py-0.5 text-[11px] font-medium tabular-nums", RISK_TONE(score))}
+      title="Score de risque sur 100 : plus bas, c'est mieux"
+    >
+      {score}
+    </span>
+  );
+}
+
+function Perspective({ outlook }: { outlook: ScreenerRow["outlook"] }) {
+  const p = PERSPECTIVE[outlook] ?? { mot: outlook, point: "bg-muted-foreground" };
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden="true" className={cn("h-2 w-2 shrink-0 rounded-full", p.point)} />
+      {p.mot}
+    </span>
+  );
+}
 
 export function CountryScreener({ activeRegion = "all" }: { activeRegion?: string }) {
   const { t } = useI18n();
@@ -46,7 +86,6 @@ export function CountryScreener({ activeRegion = "all" }: { activeRegion?: strin
   const [regime, setRegime] = useState("all");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
-  const [watched, setWatched] = useState<Set<string>>(new Set());
 
   const incomes = useMemo(
     () => Array.from(new Set(allRows.map((r) => r.income))).sort(),
@@ -64,7 +103,7 @@ export function CountryScreener({ activeRegion = "all" }: { activeRegion?: strin
         (activeRegion === "all" || r.region === activeRegion) &&
         (income === "all" || r.income === income) &&
         (regime === "all" || r.regime === regime) &&
-        (!needle || r.country.toLowerCase().includes(needle))
+        (!needle || nomPays(r.code, r.country).toLowerCase().includes(needle))
     );
   }, [allRows, activeRegion, income, regime, query]);
 
@@ -78,46 +117,47 @@ export function CountryScreener({ activeRegion = "all" }: { activeRegion?: strin
     setPage(0);
   };
 
-  const toggleWatch = (code: string) =>
-    setWatched((prev) => {
-      const next = new Set(prev);
-      if (next.has(code)) next.delete(code);
-      else next.add(code);
-      return next;
-    });
-
   const handleExport = () =>
     exportCsv(
       rows.map((r) => ({
         Rang: r.rank,
-        Pays: r.country,
+        Pays: nomPays(r.code, r.country),
         Code: r.code,
-        Region: r.region,
-        Revenu: r.income,
-        "Croissance 2026F (%)": r.growth,
-        "Inflation 2026F (%)": r.inflation,
+        Region: nomRegion(r.region),
+        Revenu: libelleRevenu(r.income),
+        "Croissance 2026 prév. (%)": r.growth,
+        "Inflation 2026 prév. (%)": r.inflation,
         "Balance externe (% PIB)": r.external,
         "Score de risque (/100)": r.riskScore,
-        Outlook: r.outlook,
-        Tendance: r.trend,
+        Perspective: PERSPECTIVE[r.outlook]?.mot ?? r.outlook,
+        Tendance: DYNAMIQUE[r.trend]?.mot ?? r.trend,
       })),
       "sig-screener"
     );
 
   const selectClass =
-    "rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring";
+    "h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring";
 
   return (
-    <div className="card-surface flex flex-col p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <section className="card-surface overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <h2 className="text-base font-semibold text-foreground">{t("screener.title")}</h2>
-        <Button variant="outline" size="sm" className="gap-2" onClick={handleExport}>
-          <Download className="h-4 w-4" /> Export CSV
-        </Button>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/screener"
+            className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          >
+            Screener complet
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+          <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={handleExport}>
+            <Download className="h-3.5 w-3.5" /> CSV
+          </Button>
+        </div>
       </div>
 
       {/* Filtres de la maquette. Le filtre regional vit dans l'en-tete de page. */}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
         <select
           value={income}
           onChange={(e) => resetPage(setIncome)(e.target.value)}
@@ -127,7 +167,7 @@ export function CountryScreener({ activeRegion = "all" }: { activeRegion?: strin
           <option value="all">Tous les revenus</option>
           {incomes.map((i) => (
             <option key={i} value={i}>
-              {i}
+              Revenu {libelleRevenu(i).toLowerCase()}
             </option>
           ))}
         </select>
@@ -141,119 +181,116 @@ export function CountryScreener({ activeRegion = "all" }: { activeRegion?: strin
           <option value="all">Tous les régimes</option>
           {regimes.map((r) => (
             <option key={r} value={r}>
-              {r}
+              {libelleRegime(r)}
             </option>
           ))}
         </select>
 
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+        <div className="relative w-full sm:w-auto">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
+            type="search"
             value={query}
             onChange={(e) => resetPage(setQuery)(e.target.value)}
-            placeholder="Rechercher un pays…"
+            placeholder="Rechercher un pays"
             aria-label="Rechercher un pays"
-            className="w-44 rounded-md border border-border bg-card py-1.5 pl-7 pr-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            className="h-8 w-full rounded-md border border-border bg-background pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:w-48"
           />
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <th className="px-2 py-2.5 font-medium">Rang</th>
-              <th className="px-2 py-2.5 font-medium">Pays</th>
-              <th className="px-2 py-2.5 font-medium">Région</th>
-              <th className="px-2 py-2.5 font-medium">Revenu</th>
-              <th className="px-2 py-2.5 text-right font-medium">Croissance</th>
-              <th className="px-2 py-2.5 text-right font-medium">Inflation</th>
-              <th className="px-2 py-2.5 text-right font-medium">Bal. ext.</th>
-              <th className="px-2 py-2.5 text-right font-medium">Risque</th>
-              <th className="px-2 py-2.5 font-medium">Outlook</th>
-              <th className="px-2 py-2.5 text-center font-medium">Tendance</th>
-              <th className="px-2 py-2.5 text-center font-medium">Suivi</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((r) => {
-              const trend = TREND_STYLE[r.trend];
-              const isWatched = watched.has(r.code);
-              return (
-                <tr
-                  key={r.code}
-                  className="border-b border-border/60 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/40"
-                >
-                  <td className="px-2 py-2.5 text-xs tabular-nums text-muted-foreground">{r.rank}</td>
-                  <td className="px-2 py-2.5">
-                    <span className="flex items-center gap-1.5">
-                      <Flag code={r.code} size={16} />
-                      <span className="text-xs font-medium text-foreground">{r.country}</span>
-                    </span>
-                  </td>
-                  <td className="px-2 py-2.5 text-xs text-muted-foreground">{r.region}</td>
-                  <td className="px-2 py-2.5 text-xs text-muted-foreground">{r.income}</td>
-                  <td className="px-2 py-2.5 text-right text-xs font-medium tabular-nums text-foreground">
-                    {r.growth > 0 ? "+" : ""}
-                    {r.growth.toFixed(1)}%
-                  </td>
-                  <td className="px-2 py-2.5 text-right text-xs tabular-nums text-muted-foreground">
-                    {r.inflation.toFixed(1)}%
-                  </td>
-                  <td className="px-2 py-2.5 text-right text-xs tabular-nums text-muted-foreground">
-                    {r.external > 0 ? "+" : ""}
-                    {r.external.toFixed(1)}%
-                  </td>
-                  <td className="px-2 py-2.5 text-right">
-                    <span className={cn("rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums", RISK_TONE(r.riskScore))}>
-                      {r.riskScore}
-                    </span>
-                  </td>
-                  <td className="px-2 py-2.5">
-                    <OutlookBadge outlook={r.outlook} />
-                  </td>
-                  <td className="px-2 py-2.5">
-                    <span className={cn("flex items-center justify-center gap-1 text-[11px] font-medium", trend.cls)}>
-                      <trend.Icon className="h-3.5 w-3.5" />
-                      <Sparkline data={r.spark} width={44} height={16} fill={false} />
-                    </span>
-                  </td>
-                  <td className="px-2 py-2.5 text-center">
-                    <button
-                      type="button"
-                      onClick={() => toggleWatch(r.code)}
-                      aria-label={`${isWatched ? "Retirer" : "Ajouter"} ${r.country} de la liste de suivi`}
-                      aria-pressed={isWatched}
-                      className="rounded p-1 transition-colors hover:bg-accent"
-                    >
-                      <Star
-                        className={cn(
-                          "h-3.5 w-3.5",
-                          isWatched ? "fill-amber-400 text-amber-500" : "text-muted-foreground"
-                        )}
-                      />
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-            {visible.length === 0 && (
-              <tr>
-                <td colSpan={11} className="py-8 text-center text-xs text-muted-foreground">
-                  Aucun pays ne correspond aux filtres.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+      <div
+        className={cn(
+          "hidden border-y border-border bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground",
+          COLONNES
+        )}
+      >
+        <span>#</span>
+        <span>Pays</span>
+        <span>Revenu</span>
+        <span className="text-right">Croissance</span>
+        <span className="text-right">Inflation</span>
+        <span className="text-right">Bal. ext.</span>
+        <span className="text-right">Risque</span>
+        <span>Perspective</span>
+        <span>Tendance</span>
       </div>
 
+      <ul className="divide-y divide-border border-t border-border lg:border-t-0">
+        {visible.map((r) => {
+          const nom = nomPays(r.code, r.country);
+          return (
+            <li key={r.code} className={cn("px-4 py-2.5 text-sm", COLONNES)}>
+              <span className="hidden text-xs tabular-nums text-muted-foreground lg:block">{r.rank}</span>
+
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="w-5 shrink-0 text-xs tabular-nums text-muted-foreground lg:hidden">{r.rank}</span>
+                <Flag code={r.code} size={16} />
+                <span className="min-w-0 flex-1">
+                  <Link
+                    href={`/countries/${r.code}/summary`}
+                    className="block truncate font-medium text-foreground hover:underline"
+                  >
+                    {nom}
+                  </Link>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {nomRegion(r.region)}
+                    <span className="lg:hidden"> · revenu {libelleRevenu(r.income).toLowerCase()}</span>
+                  </span>
+                </span>
+                <span className="shrink-0 lg:hidden">
+                  <Risque score={r.riskScore} />
+                </span>
+              </span>
+
+              {/* Telephone : les chiffres sur une ligne, sous le nom. */}
+              <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 pl-7 text-xs text-muted-foreground lg:hidden">
+                <span>
+                  Croissance{" "}
+                  <span className="font-medium tabular-nums text-foreground">{pourcentFr(r.growth, 1, true)}</span>
+                </span>
+                <span>
+                  Inflation <span className="font-medium tabular-nums text-foreground">{pourcentFr(r.inflation)}</span>
+                </span>
+                <Perspective outlook={r.outlook} />
+              </span>
+
+              <span className="hidden truncate text-xs text-muted-foreground lg:block">{libelleRevenu(r.income)}</span>
+              <span className="hidden text-right font-medium tabular-nums text-foreground lg:block">
+                {pourcentFr(r.growth, 1, true)}
+              </span>
+              <span className="hidden text-right tabular-nums text-muted-foreground lg:block">
+                {pourcentFr(r.inflation)}
+              </span>
+              <span className="hidden text-right tabular-nums text-muted-foreground lg:block">
+                {pourcentFr(r.external, 1, true)}
+              </span>
+              <span className="hidden text-right lg:block">
+                <Risque score={r.riskScore} />
+              </span>
+              <span className="hidden text-xs text-foreground lg:block">
+                <Perspective outlook={r.outlook} />
+              </span>
+              <span className="hidden lg:block" title={DYNAMIQUE[r.trend]?.mot}>
+                <Sparkline data={r.spark} color={SPARK[r.trend]} width={52} height={18} fill={false} />
+                <span className="sr-only">{DYNAMIQUE[r.trend]?.mot ?? r.trend}</span>
+              </span>
+            </li>
+          );
+        })}
+        {visible.length === 0 && (
+          <li className="px-4 py-8 text-center text-xs text-muted-foreground">
+            Aucun pays ne correspond aux filtres.
+          </li>
+        )}
+      </ul>
+
       {/* Pagination : indispensable des que l'univers passe a 208 pays. */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5">
         <p className="text-xs text-muted-foreground">
           {rows.length === 0
             ? "Aucun pays"
-            : `Affichage ${current * PAGE_SIZE + 1} à ${current * PAGE_SIZE + visible.length} sur ${rows.length} pays`}
+            : `${current * PAGE_SIZE + 1} à ${current * PAGE_SIZE + visible.length} sur ${rows.length} pays`}
         </p>
 
         <div className="flex items-center gap-1">
@@ -262,7 +299,7 @@ export function CountryScreener({ activeRegion = "all" }: { activeRegion?: strin
             onClick={() => setPage((p) => Math.max(0, p - 1))}
             disabled={current === 0}
             aria-label="Page précédente"
-            className="rounded border border-border p-1 text-muted-foreground transition-colors hover:bg-accent disabled:opacity-30"
+            className="rounded-md border border-border p-1 text-muted-foreground transition-colors hover:bg-accent disabled:opacity-30"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </button>
@@ -275,9 +312,9 @@ export function CountryScreener({ activeRegion = "all" }: { activeRegion?: strin
               aria-label={`Page ${i + 1}`}
               aria-current={i === current ? "page" : undefined}
               className={cn(
-                "min-w-[26px] rounded border px-1.5 py-0.5 text-xs transition-colors",
+                "min-w-[26px] rounded-md border px-1.5 py-0.5 text-xs transition-colors",
                 i === current
-                  ? "border-primary bg-primary text-primary-foreground"
+                  ? "border-primary bg-primary/10 font-medium text-primary"
                   : "border-border text-muted-foreground hover:bg-accent"
               )}
             >
@@ -290,12 +327,12 @@ export function CountryScreener({ activeRegion = "all" }: { activeRegion?: strin
             onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
             disabled={current >= pageCount - 1}
             aria-label="Page suivante"
-            className="rounded border border-border p-1 text-muted-foreground transition-colors hover:bg-accent disabled:opacity-30"
+            className="rounded-md border border-border p-1 text-muted-foreground transition-colors hover:bg-accent disabled:opacity-30"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

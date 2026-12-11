@@ -1,9 +1,8 @@
-import { useRef } from "react";
-import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Minus } from "lucide-react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { Sparkline } from "@/components/dashboard/Sparkline";
 import { Flag } from "@/components/Flag";
 import { useI18n } from "@/lib/i18n";
+import { DYNAMIQUE, nomPays, nomRegion } from "@/lib/libelles";
 import { type CountryMover } from "@/data/mockDashboard";
 import { useTopMovers } from "@/api/overview";
 import { sourceAttr } from "@/api/useApiData";
@@ -12,110 +11,81 @@ import { cn } from "@/lib/utils";
 /**
  * Top Movers / Watchlist — planche P1.
  *
- * La maquette en fait un **carrousel horizontal** avec une fleche de defilement
- * a droite, pas une grille qui se replie. La difference compte des que la liste
- * de suivi depasse six pays : une grille repousserait le reste de la page vers
- * le bas, le carrousel garde la rangee a hauteur constante.
+ * La maquette en faisait un carrousel horizontal a fleches. Refonte du
+ * 2026-12-11 : une grille de lignes (une colonne au telephone, trois sur
+ * grand ecran). Le carrousel cachait cinq pays sur six au telephone et
+ * obligeait a faire defiler de cote ; la grille montre tout, et reste basse
+ * puisque `/global-kpi/movers` plafonne a dix pays.
  */
 
-const STATUS_STYLE: Record<CountryMover["status"], { Icon: typeof ArrowUpRight; cls: string; spark: string }> = {
-  Improving: { Icon: ArrowUpRight, cls: "text-green-600 dark:text-green-500", spark: "#22C55E" },
-  Deteriorating: { Icon: ArrowDownRight, cls: "text-red-600 dark:text-red-400", spark: "#EF4444" },
-  Stable: { Icon: Minus, cls: "text-blue-600 dark:text-blue-400", spark: "#3B82F6" },
+const SPARK: Record<CountryMover["status"], string> = {
+  Improving: "#22C55E",
+  Deteriorating: "#EF4444",
+  Stable: "#3B82F6",
 };
 
 export function TopMovers() {
   const { t } = useI18n();
   const movers = useTopMovers();
-  const trackRef = useRef<HTMLDivElement>(null);
-
-  const scrollBy = (direction: 1 | -1) => {
-    const track = trackRef.current;
-    if (!track) return;
-    // Un peu moins qu'une largeur visible : on garde une carte de repere.
-    track.scrollBy({ left: direction * (track.clientWidth * 0.8), behavior: "smooth" });
-  };
 
   return (
-    <section {...sourceAttr(movers.fromApi)}>
-      <div className="mb-4 flex items-center justify-between gap-3">
+    <section className="card-surface overflow-hidden" {...sourceAttr(movers.fromApi)}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 py-3">
         <h2 className="text-base font-semibold text-foreground">{t("topMovers.title")}</h2>
-        <div className="flex items-center gap-2">
-          <Link href="/watchlist" className="text-sm font-medium text-primary hover:underline">
-            {t("topMovers.manage")}
-          </Link>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => scrollBy(-1)}
-              aria-label="Faire défiler vers la gauche"
-              className="rounded-full border border-border p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollBy(1)}
-              aria-label="Faire défiler vers la droite"
-              className="rounded-full border border-border p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
+        <Link href="/watchlist" className="text-xs font-medium text-primary hover:underline">
+          {t("topMovers.manage")}
+        </Link>
       </div>
 
-      <div
-        ref={trackRef}
-        className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2"
-        role="list"
-        aria-label={t("topMovers.title")}
-      >
+      <ul className="grid gap-px border-t border-border bg-border sm:grid-cols-2 lg:grid-cols-3 [&>*]:bg-card">
         {movers.data.map((country) => (
-          <div key={country.code} role="listitem" className="w-56 shrink-0 snap-start">
-            <MoverCard country={country} />
-          </div>
+          <li key={country.code}>
+            <MoverRow country={country} />
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
 
-function MoverCard({ country: c }: { country: CountryMover }) {
-  const [, navigate] = useLocation();
-  const style = STATUS_STYLE[c.status];
+function MoverRow({ country: c }: { country: CountryMover }) {
+  const dynamique = DYNAMIQUE[c.status] ?? { mot: c.status, point: "bg-muted-foreground" };
+  const nul = c.delta === 0;
 
   return (
-    <button
-      onClick={() => navigate(`/countries/${c.code}/summary`)}
-      className="card-surface flex w-full flex-col p-4 text-left transition-shadow hover:shadow-md"
+    <Link
+      href={`/countries/${c.code}/summary`}
+      className="flex h-full items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/40"
     >
-      <div className="flex items-center gap-2">
-        <Flag code={c.code} size={22} />
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold leading-tight text-foreground">{c.name}</p>
-          <p className="truncate text-[11px] leading-tight text-muted-foreground">{c.region}</p>
-        </div>
-      </div>
-
-      <div className="mt-3 flex items-baseline gap-2">
-        <span className={cn("text-2xl font-bold tabular-nums", style.cls)}>
-          {c.delta > 0 ? "+" : ""}
-          {c.delta}
+      <Flag code={c.code} size={20} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium text-foreground">{nomPays(c.code, c.name)}</span>
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span aria-hidden="true" className={cn("h-2 w-2 shrink-0 rounded-full", dynamique.point)} />
+          <span className="truncate">
+            {dynamique.mot} · {nomRegion(c.region)}
+          </span>
         </span>
-        <span className="text-[11px] text-muted-foreground">
-          vers {c.score}/100
-        </span>
-      </div>
-
-      <div className="mt-2">
-        <Sparkline data={c.spark} color={style.spark} width={200} height={30} className="w-full" />
-      </div>
-
-      <span className={cn("mt-2 inline-flex items-center gap-1 text-[11px] font-semibold", style.cls)}>
-        <style.Icon className="h-3.5 w-3.5" />
-        {c.status}
       </span>
-    </button>
+      <span className="hidden sm:block">
+        <Sparkline data={c.spark} color={SPARK[c.status] ?? "#64748B"} width={56} height={22} fill={false} />
+      </span>
+      <span className="w-16 shrink-0 text-right">
+        <span
+          className={cn(
+            "inline-block rounded-full px-1.5 py-0.5 text-[11px] font-medium tabular-nums",
+            nul
+              ? "bg-muted text-muted-foreground"
+              : c.delta > 0
+                ? "bg-green-500/10 text-green-700 dark:text-green-400"
+                : "bg-red-500/10 text-red-700 dark:text-red-400"
+          )}
+        >
+          {c.delta > 0 ? "+" : c.delta < 0 ? "\u2212" : ""}
+          {Math.abs(c.delta)}
+        </span>
+        <span className="mt-0.5 block text-[11px] tabular-nums text-muted-foreground">vers {c.score}/100</span>
+      </span>
+    </Link>
   );
 }

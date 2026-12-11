@@ -83,12 +83,12 @@ const translations: Record<Language, Record<string, string>> = {
     "region.risk": "Risque",
     "region.delta": "Δ",
 
-    "topMovers.title": "Principaux mouvements / Liste de suivi",
+    "topMovers.title": "Principaux mouvements",
     "topMovers.manage": "Gérer la liste de suivi",
 
     "screener.open": "Ouvrir le screener",
 
-    "whatChanged.title": "Évolution depuis la mise à jour précédente",
+    "whatChanged.title": "Révisions depuis la dernière mise à jour",
 
     "screener.title": "Screener des pays",
 
@@ -101,7 +101,7 @@ const translations: Record<Language, Record<string, string>> = {
     "matrix.policy": "Posture politique",
     "matrix.overall": "Régime global",
 
-    "events.title": "Événements à venir & Calendrier de politique",
+    "events.title": "Événements à venir",
     "events.subtitle": "Prochains 30 jours",
     "events.viewFull": "Voir le calendrier complet",
     "events.date": "Date",
@@ -109,10 +109,10 @@ const translations: Record<Language, Record<string, string>> = {
     "events.region": "Région / Pays",
     "events.importance": "Importance",
 
-    "footer.alertsTitle": "Alertes / Changements de signaux notables",
+    "footer.alertsTitle": "Alertes et changements de signaux",
     "footer.alertsSubtitle": "Derniers changements de signaux macro",
 
-    "footer.confidenceTitle": "Confiance & Couverture des données",
+    "footer.confidenceTitle": "Confiance et couverture des données",
     "footer.coverage": "Couverture",
     "footer.conf.highconfidence": "Confiance élevée",
     "footer.conf.mediumconfidence": "Confiance moyenne",

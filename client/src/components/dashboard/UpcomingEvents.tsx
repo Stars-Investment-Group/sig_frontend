@@ -1,84 +1,66 @@
 import { Link } from "wouter";
 import { ArrowRight } from "lucide-react";
 import { Flag } from "@/components/Flag";
-import { type EventImportance } from "@/data/calendar";
 import { useCalendarEvents } from "@/api/calendar";
 import { sourceAttr } from "@/api/useApiData";
 import { useI18n } from "@/lib/i18n";
-
-const importanceBadge: Record<EventImportance, string> = {
-  High: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400",
-  Medium: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400",
-  Low: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400",
-};
+import { IMPORTANCE, jourCourt } from "@/lib/libelles";
+import { cn } from "@/lib/utils";
 
 /**
  * Range 5 (droite) — Upcoming Events & Policy Calendar (spec §01B).
- * Calendrier des publications à 30 jours avec importance High / Medium.
+ * Les six prochaines echeances ; la page Calendrier montre les douze.
+ *
+ * Refonte du 2026-12-11 : une ligne par evenement plutot qu'un tableau a
+ * quatre colonnes — le bloc n'occupe que les deux cinquiemes de la largeur, et
+ * au telephone le tableau defilait de cote. La date se lit « 3 août » et non
+ * « 2026-08-03 », l'importance « Élevée » et non « High ».
  */
 export function UpcomingEvents() {
   const { t } = useI18n();
   const evenements = useCalendarEvents();
-  // Les six prochaines echeances : la page Calendrier montre les douze.
   const prochains = evenements.data.slice(0, 6);
 
   return (
-    <div className="card-surface flex flex-col p-5 lg:col-span-2" {...sourceAttr(evenements.fromApi)}>
-      <div className="mb-4 flex items-start justify-between gap-2">
+    <section className="card-surface flex flex-col overflow-hidden lg:col-span-2" {...sourceAttr(evenements.fromApi)}>
+      <div className="flex items-start justify-between gap-3 px-4 py-3">
         <div>
-          <h2 className="text-base font-semibold text-foreground">
-            {t("events.title")}
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            {t("events.subtitle")}
-          </p>
+          <h2 className="text-base font-semibold text-foreground">{t("events.title")}</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t("events.subtitle")}</p>
         </div>
-        {/* Le lien pointait vers « # » et ne menait nulle part ; la page
-            Calendrier existe et montre les douze echeances. */}
         <Link
           href="/calendar"
           className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
         >
-          {t("events.viewFull")}
+          Calendrier complet
           <ArrowRight className="h-3.5 w-3.5 rtl:-scale-x-100" aria-hidden="true" />
         </Link>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <th className="px-3 py-2.5 font-medium">{t("events.date")}</th>
-              <th className="px-3 py-2.5 font-medium">{t("events.event")}</th>
-              <th className="px-3 py-2.5 font-medium">{t("events.region")}</th>
-              <th className="px-3 py-2.5 text-center font-medium">{t("events.importance")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {prochains.map((e) => (
-              <tr key={`${e.date}-${e.title}`} className="border-b border-border/60 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-muted-foreground">
-                  {e.date}
-                </td>
-                <td className="px-3 py-2.5 font-medium text-foreground">
-                  {e.title}
-                </td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-muted-foreground">
-                  <span className="mr-1.5 inline-flex align-middle">
-                    <Flag code={e.flag} size={16} />
-                  </span>
+      <ul className="divide-y divide-border border-t border-border">
+        {prochains.map((e) => {
+          const importance = IMPORTANCE[e.importance] ?? { mot: e.importance, point: "bg-muted-foreground" };
+          return (
+            <li key={`${e.date}-${e.title}`} className="flex items-start gap-3 px-4 py-2.5">
+              <span className="w-12 shrink-0 pt-0.5 text-xs tabular-nums text-muted-foreground">
+                {jourCourt(e.date)}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-foreground">{e.title}</span>
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                  <Flag code={e.flag} size={14} />
                   {e.country}
-                </td>
-                <td className="px-3 py-2.5 text-center">
-                  <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${importanceBadge[e.importance]}`}>
-                    {e.importance}
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1">
+                    <span aria-hidden="true" className={cn("h-2 w-2 rounded-full", importance.point)} />
+                    Importance {importance.mot.toLowerCase()}
                   </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

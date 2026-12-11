@@ -1,5 +1,6 @@
 import { Heatmap } from "@/components/common/Heatmap";
 import { useI18n } from "@/lib/i18n";
+import { nomRegion } from "@/lib/libelles";
 import { useRegimeMatrix, useRegionSnapshots } from "@/api/regions";
 import { sourceAttr } from "@/api/useApiData";
 
@@ -12,24 +13,28 @@ import { sourceAttr } from "@/api/useApiData";
  *
  * L'echelle est un risque : `polarity="lowerBetter"`, sans quoi la region la
  * plus risquee ressortirait en vert.
+ *
+ * Refonte du 2026-12-11 : des intitules de colonnes d'un mot (« Budget »
+ * plutot que « Soutenabilité budgétaire »), pour que les six colonnes
+ * tiennent dans un telephone sans defiler. Regions et legende en francais.
  */
 
 const COLUMNS = [
-  { key: "overall", label: "Overall" },
-  { key: "growth", label: "Dynamique de croissance" },
-  { key: "inflation", label: "Perspective d’inflation" },
-  { key: "external", label: "Balance externe" },
-  { key: "fiscal", label: "Soutenabilité budgétaire" },
-  { key: "policy", label: "Orientation monétaire" },
+  { key: "overall", label: "Global" },
+  { key: "growth", label: "Croissance" },
+  { key: "inflation", label: "Inflation" },
+  { key: "external", label: "Extérieur" },
+  { key: "fiscal", label: "Budget" },
+  { key: "policy", label: "Monnaie" },
 ] as const;
 
 /** Les cinq paliers de la legende, du moins risque au plus risque. */
 const LEGEND = [
-  { label: "0-20 Very Low", className: "bg-emerald-500/80" },
-  { label: "21-40 Low", className: "bg-emerald-400/40" },
-  { label: "41-60 Moderate", className: "bg-amber-400/45" },
-  { label: "61-80 High", className: "bg-orange-500/55" },
-  { label: "81-100 Very High", className: "bg-red-500/85" },
+  { label: "0–20 très faible", className: "bg-emerald-500/80" },
+  { label: "21–40 faible", className: "bg-emerald-400/40" },
+  { label: "41–60 modéré", className: "bg-amber-400/45" },
+  { label: "61–80 élevé", className: "bg-orange-500/55" },
+  { label: "81–100 très élevé", className: "bg-red-500/85" },
 ];
 
 export function RegionalRegimeMatrix() {
@@ -52,15 +57,15 @@ export function RegionalRegimeMatrix() {
     >
       <div className="mb-4">
         <h2 className="text-base font-semibold text-foreground">{t("matrix.title")}</h2>
-        <p className="text-xs text-muted-foreground">
-          Score de risque 0-100 par région, une valeur basse est favorable
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          Risque de 0 à 100 par région et par axe : plus le chiffre est bas, mieux c&apos;est
         </p>
       </div>
 
       <Heatmap
         columns={COLUMNS.map((c) => c.label)}
         rows={matrice.data.map((row) => ({
-          label: row.region,
+          label: nomRegion(row.region),
           values: COLUMNS.map((c) => row[c.key]),
         }))}
         scale="sequential"

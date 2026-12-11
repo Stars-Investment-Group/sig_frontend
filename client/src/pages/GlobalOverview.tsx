@@ -16,6 +16,8 @@ import { useGlobalKpis } from "@/api/overview";
 import { sourceAttr } from "@/api/useApiData";
 import { DATA_AS_OF } from "@/data/mockData";
 import { useI18n } from "@/lib/i18n";
+import { nomRegion } from "@/lib/libelles";
+import { exporterPdf } from "@/lib/partage";
 import { BandeauMaquette } from "@/components/common/BandeauMaquette";
 
 /**
@@ -24,6 +26,11 @@ import { BandeauMaquette } from "@/components/common/BandeauMaquette";
  * L'ordre des rangees suit la planche : House View et KPI, carte et regions,
  * Top Movers, What Changed, matrice et evenements, screener, puis le triptyque
  * alertes / confiance / mode d'emploi.
+ *
+ * Refonte du 2026-12-11 : l'ordre ne bouge pas. La Vue SIG et les quatre
+ * chiffres partagent une seule bande, le bouton PDF imprime enfin la page
+ * (il n'avait aucune action), et tout s'ecrit en francais — les regions sont
+ * traduites a l'affichage, la valeur filtree reste celle du backend.
  */
 
 /** Fenetre de donnees affichee dans l'en-tete, derivee de la date d'arrete. */
@@ -46,7 +53,7 @@ export default function GlobalOverview() {
   const regions = ["all", ...regionRows.data.map((r) => r.region)];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* ===== En-tete de page ===== */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -54,7 +61,7 @@ export default function GlobalOverview() {
           <p className="text-sm text-muted-foreground">{t("nav.subtitle")}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
           {/* Filtre regional : pilote le screener et la table regionale */}
           <div className="relative">
             <select
@@ -65,7 +72,7 @@ export default function GlobalOverview() {
             >
               {regions.map((r) => (
                 <option key={r} value={r}>
-                  {r === "all" ? "Toutes les régions" : r}
+                  {r === "all" ? "Toutes les régions" : nomRegion(r)}
                 </option>
               ))}
             </select>
@@ -83,17 +90,17 @@ export default function GlobalOverview() {
             {dataWindowLabel()}
           </span>
 
-          <Button className="gap-2">
+          <Button variant="outline" className="gap-2" onClick={exporterPdf}>
             <Download className="h-4 w-4" />
-            {t("downloadPdf")}
+            PDF
           </Button>
         </div>
       </div>
 
-      {/* ===== Rangee 1 — House View + bande de KPI ===== */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-4">
+      {/* ===== Rangee 1 — House View + bande de KPI, une seule carte ===== */}
+      <section className="card-surface grid gap-px overflow-hidden bg-border lg:grid-cols-[minmax(0,1.2fr)_minmax(0,4fr)] [&>*]:bg-card">
         <HouseViewCard />
-        <div className="lg:col-span-3" {...sourceAttr(kpis.fromApi)}>
+        <div {...sourceAttr(kpis.fromApi)}>
           <KpiStrip kpis={kpis.data} />
         </div>
       </section>

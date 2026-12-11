@@ -148,3 +148,112 @@ export function nomPays(code: string | null | undefined, repli?: string): string
   if (!code) return repli ?? "—";
   return NOMS_PAYS[code.toUpperCase()] ?? repli ?? code;
 }
+
+/* =========================================================================
+ * Regions, revenus, regimes, perspectives et importance (2026-12-11).
+ *
+ * Meme regle que plus haut : la valeur reste anglaise, parce qu'on filtre
+ * dessus et que le backend la renvoie telle quelle (`region: "Africa"`),
+ * et l'ecran lit sa traduction. Le filtre regional de l'accueil compare
+ * toujours `"Africa"` ; seule l'option affichee dit « Afrique ».
+ *
+ * `Recovery` se traduit « Récupération » et non « Reprise » : c'est le mot
+ * deja employe par Régimes, Screener et Liste de suivi. Deux mots pour un
+ * meme regime, a deux pages d'ecart, se liraient comme deux regimes.
+ * ========================================================================= */
+
+const REGIONS: Record<string, string> = {
+  Africa: "Afrique",
+  Americas: "Amériques",
+  Asia: "Asie",
+  Europe: "Europe",
+  UEMOA: "UEMOA",
+  "Middle East": "Moyen-Orient",
+  Oceania: "Océanie",
+  "West Africa": "Afrique de l'Ouest",
+  "Northern Africa": "Afrique du Nord",
+  "Southern Africa": "Afrique australe",
+  "Northern America": "Amérique du Nord",
+  "South America": "Amérique du Sud",
+  "Eastern Asia": "Asie de l'Est",
+  "Southern Asia": "Asie du Sud",
+  "Euro Area": "Zone euro",
+  "Northern Europe": "Europe du Nord",
+  "Southern Europe": "Europe du Sud",
+  "Western Europe": "Europe de l'Ouest",
+};
+
+/** Le nom d'une region ou sous-region, en francais. */
+export function nomRegion(v: string): string {
+  return REGIONS[v] ?? v;
+}
+
+const REVENUS: Record<string, string> = {
+  High: "Élevé",
+  "Upper-Middle": "Intermédiaire supérieur",
+  "Lower-Middle": "Intermédiaire inférieur",
+  Low: "Faible",
+};
+
+/** Le niveau de revenu de la Banque mondiale, en francais. */
+export function libelleRevenu(v: string): string {
+  return REVENUS[v] ?? v;
+}
+
+const REGIMES: Record<string, string> = {
+  Expansion: "Expansion",
+  Recovery: "Récupération",
+  Transition: "Transition",
+  Recession: "Récession",
+  Stagflation: "Stagflation",
+  Goldilocks: "Goldilocks",
+  Boom: "Boom",
+};
+
+/** Le regime macroeconomique, en francais. */
+export function libelleRegime(v: string): string {
+  return REGIMES[v] ?? v;
+}
+
+/** Perspective de notation et dynamique : le mot et la couleur du point. */
+export const PERSPECTIVE: Record<string, { mot: string; point: string }> = {
+  Positive: { mot: "Positive", point: "bg-green-500" },
+  Stable: { mot: "Stable", point: "bg-blue-500" },
+  Negative: { mot: "Négative", point: "bg-red-500" },
+};
+
+export const DYNAMIQUE: Record<string, { mot: string; point: string }> = {
+  Improving: { mot: "En amélioration", point: "bg-green-500" },
+  Stable: { mot: "Stable", point: "bg-blue-500" },
+  Deteriorating: { mot: "En dégradation", point: "bg-red-500" },
+};
+
+/** Importance d'un evenement du calendrier. */
+export const IMPORTANCE: Record<string, { mot: string; point: string }> = {
+  High: { mot: "Élevée", point: "bg-red-500" },
+  Medium: { mot: "Moyenne", point: "bg-amber-500" },
+  Low: { mot: "Faible", point: "bg-muted-foreground" },
+};
+
+/* =========================================================================
+ * Nombres et dates a la francaise.
+ * ========================================================================= */
+
+/** Virgule decimale, vrai signe moins. `signe` ajoute le « + » d'une hausse. */
+export function nombreFr(v: number, decimales = 1, signe = false): string {
+  const texte = Math.abs(v).toFixed(decimales).replace(".", ",");
+  if (v < 0 && Number(texte.replace(",", ".")) !== 0) return `\u2212${texte}`;
+  return signe && v > 0 ? `+${texte}` : texte;
+}
+
+/** Un pourcentage : « 3,1 % », avec l'espace insecable de rigueur. */
+export function pourcentFr(v: number, decimales = 1, signe = false): string {
+  return `${nombreFr(v, decimales, signe)}\u00a0%`;
+}
+
+/** « 2026-08-03 » -> « 3 août ». L'annee est omise : le bloc dit deja « 30 jours ». */
+export function jourCourt(iso: string): string {
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+}

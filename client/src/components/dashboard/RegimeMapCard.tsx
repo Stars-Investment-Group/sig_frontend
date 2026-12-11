@@ -4,6 +4,7 @@ import { Home, Minus, Plus } from "lucide-react";
 import { geoNaturalEarth1, geoPath, type GeoPermissibleObjects } from "d3-geo";
 import { Flag } from "@/components/Flag";
 import { useI18n } from "@/lib/i18n";
+import { DYNAMIQUE, libelleRegime, nombreFr } from "@/lib/libelles";
 import { STATIC_COUNTRIES, getRating } from "@/data/mockData";
 import { regimeIndex, useRegimes } from "@/api/regimes";
 import { sourceAttr } from "@/api/useApiData";
@@ -41,13 +42,14 @@ const STATE_FILL: Record<MapState, string> = {
   NoData: "#94A3B8",
 };
 
+/** Les memes six mots que la Vue regionale voisine : une notion, un vocabulaire. */
 const STATE_LABEL: Record<MapState, string> = {
-  Improving: "Improving",
+  Improving: "En amélioration",
   Favorable: "Favorable",
-  Neutral: "Neutral",
-  Deteriorating: "Deteriorating",
-  Stressed: "Stressed",
-  NoData: "No Data",
+  Neutral: "Neutre",
+  Deteriorating: "En dégradation",
+  Stressed: "Sous tension",
+  NoData: "Sans données",
 };
 
 const STATE_ORDER: MapState[] = [
@@ -325,15 +327,19 @@ export function RegimeMapCard() {
             </p>
             <dl className="mt-2 space-y-1 text-xs">
               <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">Overall Regime</dt>
-                <dd className="font-medium text-foreground">{active.regime?.regime ?? "n/d"}</dd>
+                <dt className="text-muted-foreground">Régime</dt>
+                <dd className="font-medium text-foreground">
+                  {active.regime ? libelleRegime(active.regime.regime) : "n/d"}
+                </dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">Momentum</dt>
-                <dd className="font-medium text-foreground">{active.regime?.momentum ?? "n/d"}</dd>
+                <dt className="text-muted-foreground">Dynamique</dt>
+                <dd className="font-medium text-foreground">
+                  {active.regime ? (DYNAMIQUE[active.regime.momentum]?.mot ?? active.regime.momentum) : "n/d"}
+                </dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">Risk Score</dt>
+                <dt className="text-muted-foreground">Risque</dt>
                 <dd className="font-medium tabular-nums text-foreground">
                   {active.regime?.riskScore ?? "—"}/100
                 </dd>
@@ -341,7 +347,7 @@ export function RegimeMapCard() {
               <div className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">Score SIG</dt>
                 <dd className="font-medium tabular-nums text-foreground">
-                  {active.rating.compositeScore.toFixed(1)}/10
+                  {nombreFr(active.rating.compositeScore)}/10
                 </dd>
               </div>
             </dl>
@@ -364,8 +370,8 @@ export function RegimeMapCard() {
       </ul>
 
       <p className="mt-3 text-[11px] text-muted-foreground">
-        Fond Natural Earth 110 m versionné dans le dépôt. Les pays sans couverture restent en
-        « No Data » et s&apos;allumeront à mesure que le module Régimes s&apos;étend.
+        Les pays gris (« Sans données ») ne sont pas encore couverts ; ils s&apos;allumeront à
+        mesure que le module Régimes s&apos;étend. Fond de carte Natural Earth.
       </p>
     </div>
   );
