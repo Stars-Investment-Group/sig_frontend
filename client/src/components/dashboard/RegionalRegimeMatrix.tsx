@@ -52,7 +52,7 @@ export function RegionalRegimeMatrix() {
 
   return (
     <div
-      className="card-surface flex flex-col p-5 lg:col-span-3"
+      className="card-surface flex flex-col p-4 sm:p-5 lg:col-span-3"
       {...sourceAttr(matrice.fromApi)}
     >
       <div className="mb-4">
@@ -76,6 +76,11 @@ export function RegionalRegimeMatrix() {
         rowHeader="Région"
         format={(v) => String(Math.round(v))}
         legend={LEGEND}
+        // Au telephone, sept colonnes ne tiennent pas : on resserre les cases et
+        // on masque « Global », deja donne region par region dans la Vue
+        // regionale juste au-dessus. Retouche locale plutot que dans `Heatmap`,
+        // partage avec Comparer et Tendances qui, eux, ont la place.
+        className="max-sm:[&_table]:[border-spacing:2px] max-sm:[&_td>div]:px-1 max-sm:[&_th]:px-0.5 max-sm:[&_tr>*:nth-child(2)]:hidden"
       />
     </div>
   );

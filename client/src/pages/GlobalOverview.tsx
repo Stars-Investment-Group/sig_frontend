@@ -98,7 +98,10 @@ export default function GlobalOverview() {
       </div>
 
       {/* ===== Rangee 1 — House View + bande de KPI, une seule carte ===== */}
-      <section className="card-surface grid gap-px overflow-hidden bg-border lg:grid-cols-[minmax(0,1.2fr)_minmax(0,4fr)] [&>*]:bg-card">
+      {/* La Vue SIG passe au-dessus des chiffres et non a cote : dans une
+          colonne d'un cinquieme, le seul texte redige de la page se repliait
+          sur neuf lignes et etirait toute la bande. */}
+      <section className="card-surface grid gap-px overflow-hidden bg-border [&>*]:bg-card">
         <HouseViewCard />
         <div {...sourceAttr(kpis.fromApi)}>
           <KpiStrip kpis={kpis.data} />
