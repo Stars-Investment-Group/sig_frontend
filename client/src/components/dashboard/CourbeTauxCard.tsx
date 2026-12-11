@@ -48,6 +48,20 @@ ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip,
 const COULEUR_LISSAGE = "rgb(37, 99, 235)";
 const COULEUR_ZERO = "rgb(217, 119, 6)";
 
+/** Nombre a la francaise : virgule decimale, vrai signe moins. */
+const fr = (v: number, decimales: number) =>
+  v.toFixed(decimales).replace(".", ",").replace("-", "\u2212");
+
+/** 5.1234 -> « 5,12 % », avec une espace insecable avant le signe. */
+const taux = (v: number) => `${fr(v, 2)}\u00a0%`;
+
+/** Variation en points de base : « +12 pb », « −5 pb », et « 0 pb » sans
+ *  signe. L'entier est la regle, mais une decimale reste lisible. */
+const variation = (pb: number) =>
+  pb === 0
+    ? "0\u00a0pb"
+    : `${pb > 0 ? "+" : ""}${fr(pb, Number.isInteger(pb) ? 0 : 1)}\u00a0pb`;
+
 const jour = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", {
     day: "numeric",
@@ -108,7 +122,7 @@ export function CourbeTauxCard() {
             label: (ctx: TooltipItem<"line">) =>
               ctx.parsed.y === null
                 ? `${ctx.dataset.label} : —`
-                : `${ctx.dataset.label} : ${ctx.parsed.y.toFixed(2)} %`,
+                : `${ctx.dataset.label} : ${taux(ctx.parsed.y)}`,
           },
         },
       },
@@ -123,7 +137,7 @@ export function CourbeTauxCard() {
           // 10 %, et partir de zero ecraserait toute sa forme.
           ticks: {
             font: { size: 10 },
-            callback: (v: string | number) => `${Number(v).toFixed(1)} %`,
+            callback: (v: string | number) => `${fr(Number(v), 1)}\u00a0%`,
           },
           grid: { color: "rgba(100, 116, 139, 0.18)" },
         },
@@ -172,21 +186,23 @@ export function CourbeTauxCard() {
               <th className="th-collant py-2 pr-3 font-medium">Maturité</th>
               <th className="th-collant py-2 pr-3 text-right font-medium">Après lissage</th>
               <th className="th-collant py-2 pr-3 text-right font-medium">Zéro coupon</th>
-              <th className="th-collant py-2 text-right font-medium">Var. hebdo.</th>
+              {/* `pr-2` : la barre de defilement du tableau se pose par-dessus
+                  le contenu au telephone ; sans marge, elle masque « pb ». */}
+              <th className="th-collant py-2 pr-2 text-right font-medium">Var. hebdo.</th>
             </tr>
           </thead>
           <tbody>
             {points.map((p) => (
               <tr key={p.mois} className="border-b border-border/50 last:border-0">
                 <td className="py-1.5 pr-3 text-foreground">{p.maturite}</td>
-                <td className="py-1.5 pr-3 text-right font-mono text-foreground">
-                  {p.apresLissage.toFixed(2)} %
+                <td className="whitespace-nowrap py-1.5 pr-3 text-right font-mono tabular-nums text-foreground">
+                  {taux(p.apresLissage)}
                 </td>
-                <td className="py-1.5 pr-3 text-right font-mono text-muted-foreground">
-                  {p.zeroCoupon.toFixed(2)} %
+                <td className="whitespace-nowrap py-1.5 pr-3 text-right font-mono tabular-nums text-muted-foreground">
+                  {taux(p.zeroCoupon)}
                 </td>
                 <td
-                  className={`py-1.5 text-right font-mono ${
+                  className={`whitespace-nowrap py-1.5 pr-2 text-right font-mono tabular-nums ${
                     p.varBps > 0
                       ? "text-red-600 dark:text-red-400"
                       : p.varBps < 0
@@ -197,11 +213,9 @@ export function CourbeTauxCard() {
                   {/* Un taux qui monte renchérit la dette de l'Etat : la
                       hausse est donc en rouge, l'inverse d'un cours d'action.
                       Et « 0 » reste « 0 », sans signe : un point immobile
-                      n'est ni une hausse ni une baisse. */}
-                  {p.varBps === 0
-                    ? "0"
-                    : `${p.varBps > 0 ? "+" : ""}${p.varBps}`}{" "}
-                  bps
+                      n'est ni une hausse ni une baisse. « pb » : point de
+                      base, l'abreviation francaise de « bps ». */}
+                  {variation(p.varBps)}
                 </td>
               </tr>
             ))}
@@ -212,7 +226,7 @@ export function CourbeTauxCard() {
       <MentionMesuree>
         Données réelles, lues dans les classeurs publiés par UMOA-Titres,
         contrairement aux autres blocs de cette page, qui restent des données
-        de maquette. Une variation à 0 bps signifie que le taux n’a pas bougé
+        de maquette. Une variation de 0 pb (point de base, soit 0,01 %) signifie que le taux n’a pas bougé
         sur la semaine, ce qui est fréquent sur les maturités peu traitées.
       </MentionMesuree>
     </SectionCard>
