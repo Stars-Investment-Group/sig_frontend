@@ -38,6 +38,10 @@ function couleur(v: number): string {
   return "text-emerald-600 dark:text-emerald-400";
 }
 
+/** 1.3 -> « 1,3 % » : virgule, vrai signe moins, espace insécable. */
+const pct = (v: number) =>
+  `${v.toFixed(1).replace(".", ",").replace("-", "\u2212")}\u00a0%`;
+
 const mois = (iso: string) => {
   const [a, m] = iso.split("-");
   const d = new Date(Number(a), Number(m) - 1, 1);
@@ -62,7 +66,8 @@ export function InflationUemoaCard() {
               <th className="th-collant py-2 pr-3 text-right font-medium">
                 Dernier
               </th>
-              <th className="th-collant py-2 pr-3 text-right font-medium">
+              {/* Au téléphone, cette colonne passe sous la dernière valeur. */}
+              <th className="th-collant hidden py-2 pr-3 text-right font-medium sm:table-cell">
                 Il y a 12 mois
               </th>
               <th className="th-collant py-2 pr-3 font-medium">24 mois</th>
@@ -97,14 +102,28 @@ export function InflationUemoaCard() {
                       dernier === undefined ? "text-muted-foreground" : couleur(dernier)
                     )}
                   >
-                    {dernier === undefined ? "—" : `${dernier.toFixed(1)} %`}
+                    <span className="whitespace-nowrap">
+                      {dernier === undefined ? "—" : pct(dernier)}
+                    </span>
+                    {ancien !== undefined && (
+                      <span className="block whitespace-nowrap font-sans text-[11px] font-normal text-muted-foreground sm:hidden">
+                        il y a 1 an {pct(ancien)}
+                      </span>
+                    )}
                   </td>
-                  <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-muted-foreground">
-                    {ancien === undefined ? "—" : `${ancien.toFixed(1)} %`}
+                  <td className="hidden whitespace-nowrap py-1.5 pr-3 text-right font-mono tabular-nums text-muted-foreground sm:table-cell">
+                    {ancien === undefined ? "—" : pct(ancien)}
                   </td>
-                  <td className="py-1.5 pr-3">
+                  <td className="py-1.5 pr-0 sm:pr-3">
                     {s.serie.length > 1 && (
-                      <Sparkline data={s.serie} width={110} height={22} />
+                      <>
+                        <span className="sm:hidden">
+                          <Sparkline data={s.serie} width={64} height={20} />
+                        </span>
+                        <span className="hidden sm:inline">
+                          <Sparkline data={s.serie} width={110} height={22} />
+                        </span>
+                      </>
                     )}
                   </td>
                 </tr>

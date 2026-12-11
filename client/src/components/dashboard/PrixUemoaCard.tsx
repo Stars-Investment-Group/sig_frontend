@@ -52,7 +52,9 @@ function couleurPrix(v: number): string {
 }
 
 const pct = (v: number | null | undefined) =>
-  v === null || v === undefined ? "—" : `${v.toFixed(1).replace(".", ",")} %`;
+  v === null || v === undefined
+    ? "—"
+    : `${v.toFixed(1).replace(".", ",").replace("-", "\u2212")}\u00a0%`;
 
 const mois = (iso: string) => {
   const [a, m] = iso.split("-");
@@ -86,13 +88,15 @@ export function PrixUemoaCard() {
                 Ensemble
               </th>
               <th className="th-collant py-2 pr-3 text-right font-medium">
-                Sous-jacente
+                <span className="whitespace-nowrap sm:hidden" title="Sous-jacente">Sous-j.</span>
+                <span className="hidden sm:inline">Sous-jacente</span>
               </th>
               <th className="th-collant py-2 pr-3 text-right font-medium">Écart</th>
-              <th className="th-collant py-2 pr-3 text-right font-medium">
+              {/* Au téléphone, ces deux colonnes passent sous le nom de l'État. */}
+              <th className="th-collant hidden py-2 pr-3 text-right font-medium sm:table-cell">
                 Alimentation
               </th>
-              <th className="th-collant py-2 pr-3 text-right font-medium">
+              <th className="th-collant hidden py-2 pr-3 text-right font-medium sm:table-cell">
                 Énergie
               </th>
             </tr>
@@ -117,6 +121,11 @@ export function PrixUemoaCard() {
                     <span className="flex items-center gap-2 text-foreground">
                       {!union && <Flag code={p.code} size={13} />}
                       {p.nom}
+                    </span>
+                    <span className="block text-[11px] font-normal text-muted-foreground sm:hidden">
+                      <span className="whitespace-nowrap">Alim. {pct(p.alimentation)}</span>
+                      {" · "}
+                      <span className="whitespace-nowrap">Énergie {pct(p.energie)}</span>
                     </span>
                   </td>
                   <td
@@ -150,12 +159,12 @@ export function PrixUemoaCard() {
                       ? "—"
                       : Math.abs(ecart) < 0.05
                         ? "0,0"
-                        : `${ecart > 0 ? "+" : ""}${ecart.toFixed(1).replace(".", ",")}`}
+                        : `${ecart > 0 ? "+" : "\u2212"}${Math.abs(ecart).toFixed(1).replace(".", ",")}`}
                   </td>
-                  <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-muted-foreground">
+                  <td className="hidden py-1.5 pr-3 text-right font-mono tabular-nums text-muted-foreground sm:table-cell">
                     {pct(p.alimentation)}
                   </td>
-                  <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-muted-foreground">
+                  <td className="hidden py-1.5 pr-3 text-right font-mono tabular-nums text-muted-foreground sm:table-cell">
                     {pct(p.energie)}
                   </td>
                 </tr>

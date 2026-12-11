@@ -58,6 +58,15 @@ const REGIME_CLS: Record<string, string> = {
   Recession: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400",
 };
 
+/** Couleur du point de regime dans la liste du telephone : la meme teinte
+ *  que la pastille du tableau, pour qu'un regime se lise pareil partout. */
+const REGIME_POINT: Record<string, string> = {
+  Expansion: "bg-blue-500",
+  Recovery: "bg-green-500",
+  Transition: "bg-amber-500",
+  Recession: "bg-red-500",
+};
+
 /** Intitule francais de chaque bloc, dans l'ordre de la planche P5. */
 /** Une couleur par bloc, pour la bande de resume et les courbes. */
 const BLOCK_COLOR: Record<IndicatorBlock, string> = {
@@ -109,6 +118,14 @@ function cellOf(
 
 const format = (value: number | null, unit: string) =>
   value === null ? "—" : `${value.toFixed(1)}${unit}`;
+
+/** Meme valeur, a la francaise : virgule, vrai signe moins, espace insecable
+ *  avant « % ». Sert a la liste du telephone ; le tableau garde `format`. */
+const formatFr = (value: number | null, unit: string) => {
+  if (value === null) return "—";
+  const nombre = value.toFixed(1).replace(".", ",").replace("-", "\u2212");
+  return unit === "%" ? `${nombre}\u00a0%` : `${nombre}${unit}`;
+};
 
 export function IndicatorsPage() {
   const { t } = useI18n();
@@ -277,8 +294,34 @@ export function IndicatorsPage() {
         </Card>
       )}
 
-      {/* ===== Sélecteur d'indicateur dans le bloc ===== */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+      {/* ===== Sélecteur d'indicateur dans le bloc =====
+           Au téléphone, une rangée de pastilles qui défile du doigt : les
+           cartes, deux par ligne, repoussaient la liste des pays d'un écran. */}
+      <div
+        role="group"
+        aria-label="Indicateur affiché"
+        className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:hidden"
+      >
+        {indicators.map((indicator) => {
+          const isActive = active?.code === indicator.code;
+          return (
+            <button
+              key={indicator.code}
+              onClick={() => setActiveCode(indicator.code)}
+              aria-pressed={isActive}
+              className={cn(
+                "shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                isActive
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
+              )}
+            >
+              {indicator.shortName}
+            </button>
+          );
+        })}
+      </div>
+      <div className="hidden grid-cols-2 gap-3 sm:grid sm:grid-cols-3 xl:grid-cols-4">
         {indicators.map((indicator) => {
           const isActive = active?.code === indicator.code;
           return (
@@ -354,8 +397,75 @@ export function IndicatorsPage() {
         </p>
       </div>
 
-      {/* ===== Tableau ===== */}
-      <div className="overflow-hidden rounded-lg border border-border">
+      {/* ===== Téléphone : une liste, l'indicateur choisi seulement =====
+           Le tableau faisait près de trois fois la largeur de l'écran. Ici
+           chaque pays tient sur deux lignes ; changer d'indicateur (pastilles
+           ci-dessus) change le chiffre et le tri. */}
+      <section className="card-surface overflow-hidden md:hidden">
+        <div className="flex items-baseline justify-between gap-3 px-4 py-2.5 text-xs text-muted-foreground">
+          <span className="font-medium">Pays</span>
+          <span className="truncate">{active?.shortName}</span>
+        </div>
+        {rows.length === 0 ? (
+          <p className="border-t border-border px-4 py-8 text-center text-sm text-muted-foreground">
+            Aucun pays ne correspond aux filtres.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border border-t border-border">
+            {rows.map((r) => {
+              const cell = active ? r.cells.get(active.code) : undefined;
+              return (
+                <li key={r.code}>
+                  <Link
+                    href={`/countries/${r.code}`}
+                    className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-accent/40"
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <Flag code={r.code} size={18} />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-foreground">{r.name}</span>
+                        <span className="flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
+                          <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", REGIME_POINT[r.regime] ?? "bg-muted-foreground")} />
+                          {REGIME_FR[r.regime] ?? r.regime} · {r.region}
+                        </span>
+                      </span>
+                    </span>
+                    {active && (
+                      <span className="flex shrink-0 items-center gap-2">
+                        <span className="text-sm font-semibold tabular-nums text-foreground">
+                          {formatFr(cell?.value ?? null, active.unit)}
+                        </span>
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-medium tabular-nums",
+                            cell?.tone === "up"
+                              ? "bg-green-500/10 text-green-700 dark:text-green-400"
+                              : cell?.tone === "down"
+                                ? "bg-red-500/10 text-red-700 dark:text-red-400"
+                                : "bg-muted text-muted-foreground"
+                          )}
+                        >
+                          {cell?.tone === "up" ? (
+                            <ArrowUpRight className="h-3 w-3" />
+                          ) : cell?.tone === "down" ? (
+                            <ArrowDownRight className="h-3 w-3" />
+                          ) : (
+                            <Minus className="h-3 w-3" />
+                          )}
+                          {Math.abs(cell?.delta ?? 0).toFixed(1).replace(".", ",")}
+                        </span>
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* ===== Tableau (à partir de la tablette) ===== */}
+      <div className="hidden overflow-hidden rounded-lg border border-border md:block">
         <div className="tableau-long">
           <table className="w-full text-sm">
             <thead>

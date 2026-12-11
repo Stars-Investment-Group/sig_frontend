@@ -47,7 +47,8 @@ function couleur(v: number): string {
   return "text-red-600 dark:text-red-400";
 }
 
-const pct = (v: number) => `${v.toFixed(1).replace(".", ",")} %`;
+const pct = (v: number) =>
+  `${v.toFixed(1).replace(".", ",").replace("-", "\u2212")}\u00a0%`;
 
 /** Les milliards de FCFA, avec une espace fine pour les milliers. */
 const milliards = (v: number | null) =>
@@ -78,10 +79,11 @@ export function FinancesUemoaCard() {
               <th className="th-collant py-2 pr-3 font-medium">
                 {premiere}–{derniere}
               </th>
-              <th className="th-collant py-2 pr-3 text-right font-medium">
+              {/* Au téléphone, recettes et dépenses passent sous le nom de l'État. */}
+              <th className="th-collant hidden py-2 pr-3 text-right font-medium sm:table-cell">
                 Recettes
               </th>
-              <th className="th-collant py-2 pr-3 text-right font-medium">
+              <th className="th-collant hidden py-2 pr-3 text-right font-medium sm:table-cell">
                 Dépenses
               </th>
             </tr>
@@ -105,6 +107,11 @@ export function FinancesUemoaCard() {
                       {!union && <Flag code={p.code} size={13} />}
                       {p.nom}
                     </span>
+                    <span className="block text-[11px] font-normal text-muted-foreground sm:hidden">
+                      <span className="whitespace-nowrap">Recettes {milliards(p.recettes)}</span>
+                      {" · "}
+                      <span className="whitespace-nowrap">dépenses {milliards(p.depenses)} Md</span>
+                    </span>
                   </td>
                   <td
                     className={cn(
@@ -116,15 +123,22 @@ export function FinancesUemoaCard() {
                   >
                     {dernier === undefined ? "—" : pct(dernier)}
                   </td>
-                  <td className="py-1.5 pr-3">
+                  <td className="py-1.5 pr-0 sm:pr-3">
                     {p.soldePctPib.length > 1 && (
-                      <Sparkline data={p.soldePctPib} width={110} height={22} />
+                      <>
+                        <span className="sm:hidden">
+                          <Sparkline data={p.soldePctPib} width={64} height={20} />
+                        </span>
+                        <span className="hidden sm:inline">
+                          <Sparkline data={p.soldePctPib} width={110} height={22} />
+                        </span>
+                      </>
                     )}
                   </td>
-                  <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-muted-foreground">
+                  <td className="hidden py-1.5 pr-3 text-right font-mono tabular-nums text-muted-foreground sm:table-cell">
                     {milliards(p.recettes)}
                   </td>
-                  <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-muted-foreground">
+                  <td className="hidden py-1.5 pr-3 text-right font-mono tabular-nums text-muted-foreground sm:table-cell">
                     {milliards(p.depenses)}
                   </td>
                 </tr>
