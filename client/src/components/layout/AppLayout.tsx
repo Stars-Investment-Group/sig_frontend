@@ -288,7 +288,7 @@ export default function AppLayout({
            Mobile    : hors-écran par défaut, glisse via translate-x */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-[width,transform] duration-300",
+          "fixed inset-y-0 left-0 z-50 flex flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-[width,transform] duration-300 print:hidden",
           collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_EXPANDED,
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
@@ -453,11 +453,14 @@ export default function AppLayout({
           // au lieu de remonter au milieu de l'écran. Sur une page longue,
           // rien ne change : il suit le contenu, sans rester collé à l'écran.
           "flex min-h-screen flex-col transition-[padding] duration-300",
-          collapsed ? "lg:pl-[64px] pl-0" : "lg:pl-[240px] pl-0"
+          collapsed ? "lg:pl-[64px] pl-0" : "lg:pl-[240px] pl-0",
+          // A l'impression (export PDF), le menu est masque : la place qu'on
+          // lui reservait deviendrait une marge blanche.
+          "print:pl-0"
         )}
       >
         {/* Top Header — menu + recherche centrée + actions */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-white px-4 md:px-6 dark:bg-card">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-white px-4 md:px-6 dark:bg-card print:hidden">
           {/* Côté Gauche : Bouton Menu */}
           <div className="flex items-center shrink-0">
             <button

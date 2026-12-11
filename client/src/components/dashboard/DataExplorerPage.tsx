@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Calendar, Download, Share2, Star, Check, Info, ChevronDown, TrendingUp, TrendingDown, LineChart, BarChart3, AreaChart, ScatterChart, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +18,8 @@ import { useExplorerSeries, type ExplorerSeries } from "@/api/explorer";
 import { sourceAttr } from "@/api/useApiData";
 import { useI18n } from "@/lib/i18n";
 import { libelleFrequence } from "@/lib/libelles";
+import { partagerLien } from "@/lib/partage";
+import { toast } from "@/hooks/use-toast";
 
 /* Croissance du PIB réel (g.a.) du pays choisi dans le sélecteur. */
 
@@ -107,6 +109,74 @@ const RANGES = [
 
 type RangeLabel = (typeof RANGES)[number]["label"];
 
+/* -------------------------------------------------------------------------
+ * La vue : ce que « Enregistrer la vue » garde et ce que « Partager » met
+ * dans le lien. Ces deux boutons n'avaient aucun `onClick`.
+ *
+ * Ordre de lecture a l'ouverture : 1. le lien partage (`?pays=…`), 2. la vue
+ * enregistree sur ce navigateur, 3. la vue par defaut. Chaque champ est
+ * verifie : un lien modifie a la main ne doit pas casser la page.
+ * ------------------------------------------------------------------------- */
+
+interface Vue {
+  pays: string;
+  periode: RangeLabel;
+  type: "line" | "bar";
+  comparer: string | null;
+  revisions: boolean;
+}
+
+const CLE_VUE = "sig-explorateur-vue";
+
+const VUE_DEFAUT: Vue = {
+  pays: EXPLORER_COUNTRIES[0],
+  periode: "12M",
+  type: "line",
+  comparer: null,
+  revisions: true,
+};
+
+const estPays = (c: unknown): c is string =>
+  typeof c === "string" && (EXPLORER_COUNTRIES as readonly string[]).includes(c);
+
+function nettoyerVue(brut: Record<string, unknown>): Vue {
+  const pays = estPays(brut.pays) ? brut.pays : VUE_DEFAUT.pays;
+  const comparer = estPays(brut.comparer) && brut.comparer !== pays ? brut.comparer : null;
+  return {
+    pays,
+    periode: RANGES.some((r) => r.label === brut.periode)
+      ? (brut.periode as RangeLabel)
+      : VUE_DEFAUT.periode,
+    type: brut.type === "bar" || brut.type === "barres" ? "bar" : "line",
+    comparer,
+    revisions: brut.revisions !== false && brut.revisions !== "0",
+  };
+}
+
+function vueInitiale(): Vue {
+  const q = new URLSearchParams(window.location.search);
+  if (q.has("pays")) return nettoyerVue(Object.fromEntries(q));
+  try {
+    const enregistree = JSON.parse(localStorage.getItem(CLE_VUE) ?? "null");
+    if (enregistree && typeof enregistree === "object") return nettoyerVue(enregistree);
+  } catch {
+    // Valeur illisible : on repart de la vue par defaut.
+  }
+  return VUE_DEFAUT;
+}
+
+/** Le lien de la vue : l'ouvrir redonne le meme pays, la meme periode, le meme graphique. */
+function lienDeVue(v: Vue): string {
+  const q = new URLSearchParams({
+    pays: v.pays,
+    periode: v.periode,
+    type: v.type === "bar" ? "barres" : "courbe",
+  });
+  if (v.comparer) q.set("comparer", v.comparer);
+  if (!v.revisions) q.set("revisions", "0");
+  return `${window.location.origin}${window.location.pathname}?${q}`;
+}
+
 /**
  * Prochaine publication : un mois apres la derniere periode couverte. La
  * date etait ecrite en dur au 21 mai 2026, donc **anterieure** a la date
@@ -126,18 +196,58 @@ function nextRelease(chart: ExplorerSeries["chart"]): string {
 
 export function DataExplorerPage() {
   const { t } = useI18n();
-  const [showVintages, setShowVintages] = useState(true);
-  const [chartType, setChartType] = useState<"line" | "bar">("line");
-  const [range, setRange] = useState<RangeLabel>("12M");
+  // Lue une seule fois, au montage : la vue ne doit pas changer sous la main.
+  const [vue0] = useState(vueInitiale);
+  const [showVintages, setShowVintages] = useState(vue0.revisions);
+  const [chartType, setChartType] = useState<"line" | "bar">(vue0.type);
+  const [range, setRange] = useState<RangeLabel>(vue0.periode);
   const [includeMeta, setIncludeMeta] = useState(true);
   const [includeVintages, setIncludeVintages] = useState(true);
   const [includeFootnotes, setIncludeFootnotes] = useState(false);
   const [exportFormat, setExportFormat] = useState<ExportFormat>("CSV");
   const [expanded, setExpanded] = useState(false);
 
-  const [pays, setPays] = useState<string>(EXPLORER_COUNTRIES[0]);
+  const [pays, setPays] = useState<string>(vue0.pays);
+  const [comparer, setComparer] = useState<string | null>(vue0.comparer);
   const serie = useExplorerSeries(pays, EXPLORER_INDICATOR);
+  // Toujours appele (regle des hooks). Sans comparaison il reprend la cle de
+  // la serie principale, deja en cache : aucune requete de plus.
+  const serieComparee = useExplorerSeries(comparer ?? pays, EXPLORER_INDICATOR);
+  const comparaison = comparer && comparer !== pays ? serieComparee.data.chart : null;
   const { chart, vintageRows } = serie.data;
+
+  const choisirPays = (code: string) => {
+    setPays(code);
+    // Comparer un pays a lui-meme ne montrerait qu'une courbe.
+    if (code === comparer) setComparer(null);
+  };
+
+  const vueActuelle = (): Vue => ({
+    pays,
+    periode: range,
+    type: chartType,
+    comparer,
+    revisions: showVintages,
+  });
+
+  const enregistrerVue = () => {
+    try {
+      localStorage.setItem(CLE_VUE, JSON.stringify(vueActuelle()));
+      toast({
+        title: "Vue enregistrée",
+        description:
+          "La page s'ouvrira sur ce pays et ces réglages à votre prochaine visite.",
+      });
+    } catch {
+      toast({
+        title: "Enregistrement impossible",
+        description: "Ce navigateur refuse la sauvegarde locale (navigation privée ?).",
+      });
+    }
+  };
+
+  const partagerVue = () =>
+    partagerLien("Explorateur de données · SIG", lienDeVue(vueActuelle()));
 
   const visibleRows = expanded ? vintageRows : vintageRows.slice(0, INITIAL_ROWS);
   const latest = vintageRows[0];
@@ -197,10 +307,22 @@ export function DataExplorerPage() {
           <p className="text-sm text-muted-foreground">{t("page.data.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" className="gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-2"
+            onClick={enregistrerVue}
+            title="Rouvrir la page sur ce pays et ces réglages"
+          >
             <Star className="h-4 w-4" /> Enregistrer la vue
           </Button>
-          <Button variant="outline" size="sm" className="gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-2"
+            onClick={partagerVue}
+            title="Copier un lien qui rouvre cette vue"
+          >
             <Share2 className="h-4 w-4" /> Partager
           </Button>
           <Button size="sm" className="gap-2" onClick={handleDownload}>
@@ -211,9 +333,10 @@ export function DataExplorerPage() {
 
       {/* ===== Barre de filtres ===== */}
       <FilterBar
-        onExport={handleDownload}
         pays={pays}
-        onPays={setPays}
+        onPays={choisirPays}
+        comparer={comparer}
+        onComparer={setComparer}
         source={serie.data.source}
         frequency={serie.data.frequency}
         range={serie.data.range}
@@ -311,11 +434,26 @@ export function DataExplorerPage() {
             </div>
           </div>
 
-          <Chart type={chartType} range={range} data={chart} />
+          <Chart type={chartType} range={range} data={chart} comparaison={comparaison} />
 
+          {/* La legende annoncait « la zone grisee indique la prevision »,
+              mais le graphique ne trace aucune zone grisee : la serie n'a pas
+              de point de prevision. Elle laisse la place a la legende des
+              deux pays quand on compare. */}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
             <span>Source : IMF - WEO</span>
-            <span className="italic">La zone grisée indique la prévision</span>
+            {comparaison && comparer && (
+              <span className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-0.5 w-4 rounded-full" style={{ background: COULEUR_SERIE }} />
+                  {nomPays(pays)}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-0.5 w-4 rounded-full" style={{ background: COULEUR_COMPAREE }} />
+                  {nomPays(comparer)}
+                </span>
+              </span>
+            )}
           </div>
         </div>
       </section>
@@ -689,16 +827,18 @@ function qualityDesc(name: string): string {
 
 /* ============ Filter Bar ============ */
 function FilterBar({
-  onExport,
   pays,
   onPays,
+  comparer,
+  onComparer,
   source,
   frequency,
   range,
 }: {
-  onExport: () => void;
   pays: string;
   onPays: (code: string) => void;
+  comparer: string | null;
+  onComparer: (code: string | null) => void;
   source: string;
   frequency: ExplorerSeries["frequency"];
   range: ExplorerSeries["range"];
@@ -775,28 +915,31 @@ function FilterBar({
           </span>
         </div>
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span>Comparer avec</span>
-            <Select defaultValue="none">
-              <SelectTrigger className="h-8 w-[120px] text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">Aucun</SelectItem>
-                <SelectItem value="sn">Sénégal</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Switch defaultChecked />
-            <span>Révisions</span>
-          </div>
-
-          <Button variant="outline" size="sm" className="gap-1.5"><Star className="h-3.5 w-3.5" /> Enregistrer</Button>
-          <Button variant="outline" size="sm" className="gap-1.5"><Share2 className="h-3.5 w-3.5" /> Partager</Button>
-          <Button size="sm" className="gap-1.5" onClick={onExport}>
-            <Download className="h-3.5 w-3.5" /> Exporter
-          </Button>
+        {/* Cette rangee doublait les boutons de l'en-tete (Enregistrer,
+            Partager, Exporter) et aucun ne fonctionnait, pas plus que
+            l'interrupteur « Revisions », deja present et actif au-dessus du
+            tableau des millesimes. Il reste la comparaison, qui marche. */}
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground sm:ml-auto">
+          <span>Comparer avec</span>
+          <Select
+            value={comparer ?? "none"}
+            onValueChange={(v) => onComparer(v === "none" ? null : v)}
+          >
+            <SelectTrigger className="h-8 w-[150px] text-xs" aria-label="Pays de comparaison">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Aucun</SelectItem>
+              {EXPLORER_COUNTRIES.filter((code) => code !== pays).map((code) => (
+                <SelectItem key={code} value={code}>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Flag code={code} size={14} />
+                    {nomPays(code)}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
     </div>
@@ -808,67 +951,161 @@ function Label({ children }: { children: React.ReactNode }) {
 }
 
 /* ============ Chart ============ */
+
+/** Bleu pour la serie choisie, ambre pour le pays compare : lisibles sur les deux themes. */
+const COULEUR_SERIE = "#2563EB";
+const COULEUR_COMPAREE = "#D97706";
+
+/** 5.25 -> « 5,25 », -1 -> « −1 » : virgule et vrai signe moins. */
+const fr = (v: number, decimales: number) =>
+  v.toFixed(decimales).replace(".", ",").replace("-", "−");
+
+/**
+ * Une echelle a pas rond (0,5 · 1 · 2 · 2,5 · 5…). L'ancienne divisait
+ * l'ecart en quatre parts egales puis arrondissait chaque graduation a
+ * l'unite, d'ou deux « 5 % » l'un au-dessus de l'autre.
+ */
+function echelle(lo: number, hi: number) {
+  const brut = (hi - lo) / 4 || 1;
+  const pas = [0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50].find((p) => p >= brut) ?? 100;
+  const bas = Math.floor(lo / pas) * pas;
+  const haut = Math.ceil(hi / pas) * pas;
+  const graduations: number[] = [];
+  for (let v = bas; v <= haut + pas / 1000; v += pas) graduations.push(Number(v.toFixed(4)));
+  const decimales = Number.isInteger(pas) ? 0 : Number.isInteger(pas * 2) ? 1 : 2;
+  return { bas, haut: haut === bas ? bas + pas : haut, graduations, decimales };
+}
+
 function Chart({
   type,
   range,
   data,
+  comparaison,
 }: {
   type: "line" | "bar";
   range: RangeLabel;
   data: ExplorerSeries["chart"];
+  comparaison?: ExplorerSeries["chart"] | null;
 }) {
-  const W = 560;
-  const H = 240;
-  const pad = { top: 16, right: 18, bottom: 30, left: 40 };
+  // Le dessin se fait a la largeur reelle de son cadre. Avec une largeur
+  // fixe de 560, le navigateur reduisait tout au telephone, textes compris,
+  // et les dates de l'axe tombaient a cinq pixels de haut.
+  const cadre = useRef<HTMLDivElement>(null);
+  const [largeur, setLargeur] = useState(560);
+  useEffect(() => {
+    const el = cadre.current;
+    if (!el) return;
+    const obs = new ResizeObserver(([entree]) =>
+      setLargeur(Math.max(240, Math.round(entree.contentRect.width)))
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+  const W = largeur;
+  const H = largeur < 420 ? 200 : 240;
+  const pad = { top: 16, right: 18, bottom: 30, left: 44 };
   const points = RANGES.find((r) => r.label === range)?.points ?? Number.POSITIVE_INFINITY;
   // Au moins deux points : une polyligne a un sommet ne se trace pas, et le
   // calcul de x diviserait par zero.
   const visible = Number.isFinite(points)
     ? data.slice(-Math.max(2, points))
     : data;
-  const values = visible.map((d) => d.value);
-  const min = Math.min(...values) - 1;
-  const max = Math.max(...values) + 1;
-  const span = max - min;
+
+  // Le pays compare est aligne periode par periode sur la serie principale :
+  // une periode qu'il n'a pas reste vide, elle n'est pas inventee.
+  const parPeriode = new Map((comparaison ?? []).map((d) => [d.year, d.value]));
+  const compare = comparaison ? visible.map((d) => parPeriode.get(d.year) ?? null) : [];
+
+  const valeurs = [
+    ...visible.map((d) => d.value),
+    ...compare.filter((v): v is number => v !== null),
+  ];
+  const vMin = Math.min(...valeurs);
+  const vMax = Math.max(...valeurs);
+  // Des barres partent toujours de zero, sinon leur hauteur ment : c'est
+  // ce qui les faisait deborder sous l'axe, l'echelle commencant a 4 %
+  // alors que les barres etaient tracees depuis 0 %. Une courbe, elle,
+  // peut cadrer sur ses valeurs, avec un peu d'air au-dessus et au-dessous.
+  const marge = (vMax - vMin) * 0.1 || 0.5;
+  const { bas, haut, graduations, decimales } =
+    type === "bar"
+      ? echelle(Math.min(0, vMin), Math.max(0, vMax))
+      : echelle(vMin - marge, vMax + marge);
+
   const innerW = W - pad.left - pad.right;
   const innerH = H - pad.top - pad.bottom;
-  const x = (i: number) => pad.left + (i / (visible.length - 1)) * innerW;
-  const y = (v: number) => pad.top + ((max - v) / span) * innerH;
-  const barW = innerW / visible.length;
+  const y = (v: number) => pad.top + ((haut - v) / (haut - bas)) * innerH;
+  const n = visible.length;
+  const bande = innerW / n;
+  // Une courbe va d'un bord a l'autre ; une barre est centree dans sa bande.
+  // Les etiquettes suivent la meme regle, sans quoi elles se decalent des barres.
+  const x = (i: number) =>
+    type === "bar" ? pad.left + (i + 0.5) * bande : pad.left + (i / (n - 1)) * innerW;
+  // Une date sur deux, trois… quand la place manque : environ 44 px par date,
+  // sans quoi elles se chevauchent.
+  const saut = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(innerW / 44))));
+
+  const trace = (vals: (number | null)[]) =>
+    vals
+      .map((v, i) => (v === null ? null : `${x(i)},${y(v)}`))
+      .filter(Boolean)
+      .join(" ");
+
+  const largeurBarre = comparaison ? bande * 0.32 : bande * 0.5;
+  const zero = y(0);
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
+    <div ref={cadre} className="w-full">
+    <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block h-auto w-full" role="img" aria-label="Évolution de la série">
       {/* grille */}
-      {[0, 1, 2, 3, 4].map((g) => {
-        const gy = pad.top + (g / 4) * innerH;
-        const val = max - (g / 4) * span;
+      {graduations.map((val) => {
+        const gy = y(val);
         return (
-          <g key={g}>
-            <line x1={pad.left} x2={W - pad.right} y1={gy} y2={gy} stroke="currentColor" className="stroke-border" strokeDasharray="3 3" />
-            <text x={pad.left - 6} y={gy + 3} textAnchor="end" fontSize="10" className="fill-muted-foreground tabular-nums">{val.toFixed(0)}%</text>
+          <g key={val}>
+            <line x1={pad.left} x2={W - pad.right} y1={gy} y2={gy} stroke="currentColor" className="stroke-border" strokeDasharray={val === 0 ? undefined : "3 3"} />
+            <text x={pad.left - 6} y={gy + 3} textAnchor="end" fontSize="10" className="fill-muted-foreground tabular-nums">{`${fr(val, decimales)} %`}</text>
           </g>
         );
       })}
 
       {type === "line" ? (
         <>
-          <polyline points={visible.map((d, i) => `${x(i)},${y(d.value)}`).join(" ")} fill="none" stroke="#2563EB" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          {comparaison && (
+            <polyline points={trace(compare)} fill="none" stroke={COULEUR_COMPAREE} strokeWidth={2} strokeDasharray="5 4" strokeLinejoin="round" strokeLinecap="round" />
+          )}
+          <polyline points={trace(visible.map((d) => d.value))} fill="none" stroke={COULEUR_SERIE} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           {visible.map((d, i) => (
-            <circle key={d.year} cx={x(i)} cy={y(d.value)} r={3} fill="#2563EB" className="cursor-pointer">
-              <title>{`${d.year}: ${d.value}%`}</title>
+            <circle key={d.year} cx={x(i)} cy={y(d.value)} r={3} fill={COULEUR_SERIE} className="cursor-pointer">
+              <title>{`${d.year} : ${fr(d.value, 1)} %`}</title>
             </circle>
           ))}
         </>
       ) : (
-        visible.map((d, i) => (
-          <rect key={d.year} x={pad.left + i * barW + barW * 0.25} y={y(Math.max(0, d.value))} width={barW * 0.5} height={Math.abs(y(0) - y(d.value))} fill="#2563EB" rx="2" />
-        ))
+        visible.map((d, i) => {
+          const c = compare[i];
+          const decale = comparaison ? largeurBarre / 2 + 1 : 0;
+          return (
+            <g key={d.year}>
+              <rect x={x(i) - decale - largeurBarre / 2} y={Math.min(y(d.value), zero)} width={largeurBarre} height={Math.abs(zero - y(d.value))} fill={COULEUR_SERIE} rx="2">
+                <title>{`${d.year} : ${fr(d.value, 1)} %`}</title>
+              </rect>
+              {comparaison && c !== null && c !== undefined && (
+                <rect x={x(i) + 1} y={Math.min(y(c), zero)} width={largeurBarre} height={Math.abs(zero - y(c))} fill={COULEUR_COMPAREE} rx="2">
+                  <title>{`${d.year} : ${fr(c, 1)} %`}</title>
+                </rect>
+              )}
+            </g>
+          );
+        })
       )}
 
       {/* axe X */}
-      {visible.map((d, i) => (
-        <text key={d.year} x={x(i)} y={H - 10} textAnchor="middle" fontSize="10" className="fill-muted-foreground tabular-nums">{d.year}</text>
-      ))}
+      {visible.map((d, i) =>
+        i % saut === 0 ? (
+          <text key={d.year} x={x(i)} y={H - 10} textAnchor="middle" fontSize="10" className="fill-muted-foreground tabular-nums">{d.year}</text>
+        ) : null
+      )}
     </svg>
+    </div>
   );
 }

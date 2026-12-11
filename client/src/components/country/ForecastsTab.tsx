@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { exporterPdf } from "@/lib/partage";
 import { DeltaBadge } from "@/components/common/DeltaBadge";
 import { KeyTakeaway } from "@/components/common/KeyTakeaway";
 import { SectionCard, SubHeading } from "@/components/common/SectionCard";
@@ -70,8 +71,14 @@ export function ForecastsTab({ profile }: { profile: CountryProfile }) {
             : "Aucun millésime disponible pour ce pays"
         }
         action={
-          <Button variant="outline" size="sm" className="gap-2">
-            <Download className="h-4 w-4" /> Download PDF
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-2 print:hidden"
+            onClick={exporterPdf}
+            title="Ouvre l'impression : choisissez « Enregistrer au format PDF »"
+          >
+            <Download className="h-4 w-4" /> PDF
           </Button>
         }
       >

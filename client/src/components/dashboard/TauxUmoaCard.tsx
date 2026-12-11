@@ -144,9 +144,18 @@ export function TauxUmoaCard() {
                   <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-foreground">
                     {dernier === undefined ? "—" : pourcent(dernier)}
                   </td>
-                  <td className="py-1.5 pr-3">
+                  <td className="py-1.5 pr-0 sm:pr-3">
+                    {/* Au telephone, une courbe de 130 px faisait deborder le
+                        tableau de quelques pixels : il defilait de cote. */}
                     {m.serie.length > 1 && (
-                      <Sparkline data={m.serie} width={130} height={22} />
+                      <>
+                        <span className="sm:hidden">
+                          <Sparkline data={m.serie} width={88} height={22} />
+                        </span>
+                        <span className="hidden sm:inline">
+                          <Sparkline data={m.serie} width={130} height={22} />
+                        </span>
+                      </>
                     )}
                   </td>
                 </tr>

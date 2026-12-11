@@ -11,6 +11,7 @@ import { sourceAttr } from "@/api/useApiData";
 import { STATIC_COUNTRIES } from "@/data/mockData";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { exporterPdf, partagerLien } from "@/lib/partage";
 import { DetailPrive } from "@/auth/Gate";
 import { useAccessState } from "@/auth/AuthContext";
 
@@ -198,7 +199,7 @@ function CountryHeader({
       <div className="flex flex-wrap items-center gap-3">
         {/* La maquette pose la date comme un bloc libelle, pas comme une phrase. */}
         <div className="leading-tight">
-          <p className="text-[11px] text-muted-foreground">Latest Update</p>
+          <p className="text-[11px] text-muted-foreground">Dernière mise à jour</p>
           <p className="text-sm font-medium text-foreground">
             {lastUpdated.toLocaleDateString("fr-FR", {
               day: "numeric",
@@ -207,7 +208,7 @@ function CountryHeader({
             })}
           </p>
         </div>
-        <div className="relative">
+        <div className="relative print:hidden">
           <select
             value={code}
             onChange={(e) => onSelect(e.target.value)}
@@ -225,17 +226,30 @@ function CountryHeader({
         <Button
           variant="outline"
           size="sm"
-          className="gap-2"
+          className="gap-2 print:hidden"
           onClick={() => onCompare(code)}
           title="Comparer ce pays à ses pairs"
         >
           <GitCompare className="h-4 w-4" /> Comparer
         </Button>
-        <Button size="sm" className="gap-2">
-          <Download className="h-4 w-4" /> Download PDF
+        {/* Ces deux boutons n'avaient aucun `onClick` : on cliquait, rien ne
+            se passait. Voir `lib/partage.ts`. */}
+        <Button
+          size="sm"
+          className="gap-2 print:hidden"
+          onClick={exporterPdf}
+          title="Ouvre l'impression : choisissez « Enregistrer au format PDF »"
+        >
+          <Download className="h-4 w-4" /> PDF
         </Button>
-        <Button variant="outline" size="sm" className="gap-2">
-          <Share2 className="h-4 w-4" /> Share
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-2 print:hidden"
+          onClick={() => partagerLien(`${name} · SIG Global Macro Tracker`)}
+          title="Copier le lien de cette fiche"
+        >
+          <Share2 className="h-4 w-4" /> Partager
         </Button>
       </div>
     </div>
@@ -262,7 +276,9 @@ function CountryTabBar({
     <div
       role="tablist"
       aria-label="Sections de la fiche pays"
-      className="-mx-1 flex gap-1 overflow-x-auto border-b border-border px-1"
+      // Barre de defilement fine : la barre native de Windows, avec ses
+      // fleches, faisait une bande grise plus visible que les onglets.
+      className="-mx-1 flex gap-1 overflow-x-auto border-b border-border px-1 [scrollbar-width:thin] print:hidden"
     >
       {COUNTRY_TABS.map((item) => {
         const selected = item.slug === active;
