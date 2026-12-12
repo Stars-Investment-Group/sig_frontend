@@ -5,6 +5,13 @@ import type {
   MacroRegime,
 } from "@shared/schema";
 import {
+  DYNAMIQUE,
+  libellePilier,
+  libellePolitique,
+  libelleRegime,
+  pourcentFr,
+} from "@/lib/libelles";
+import {
   DATA_AS_OF,
   STATIC_COUNTRIES,
   getRating,
@@ -233,10 +240,13 @@ function buildHouseView(
   metrics: CountryProfile["metrics"]
 ): CountryProfile["houseView"] {
   const bullets = [
-    `Régime ${regime.regime.toLowerCase()} avec un momentum ${regime.momentum.toLowerCase()}, croissance à ${pct(metrics.growth)}.`,
-    `Inflation ${regime.inflationLevel === "high" ? "encore élevée" : regime.inflationLevel === "moderate" ? "modérée" : "contenue"} à ${pct(metrics.inflation)}, politique monétaire ${regime.policyStance.toLowerCase()}.`,
-    `${rating.positiveDrivers[0]?.label ?? "Fondamentaux"} : ${rating.positiveDrivers[0]?.rationale ?? "principal soutien de la notation."}`,
-    `Point de vigilance, ${rating.negativeDrivers[0]?.label ?? "profil de risque"} : ${rating.negativeDrivers[0]?.rationale ?? "à surveiller."}`,
+    // Phrases affichées telles quelles : les valeurs anglaises du régime, de
+    // la dynamique et des piliers sont traduites ici, à l'écriture du texte,
+    // et restent anglaises dans les données (2026-12-12).
+    `Régime ${libelleRegime(regime.regime).toLowerCase()}, dynamique ${(DYNAMIQUE[regime.momentum]?.mot ?? regime.momentum).toLowerCase()}, croissance à ${pourcentFr(metrics.growth)}.`,
+    `Inflation ${regime.inflationLevel === "high" ? "encore élevée" : regime.inflationLevel === "moderate" ? "modérée" : "contenue"} à ${pourcentFr(metrics.inflation)}, politique monétaire ${libellePolitique(regime.policyStance).toLowerCase()}.`,
+    `${rating.positiveDrivers[0] ? libellePilier(rating.positiveDrivers[0].label) : "Fondamentaux"} : ${rating.positiveDrivers[0]?.rationale ?? "principal soutien de la notation."}`,
+    `Point de vigilance, ${rating.negativeDrivers[0] ? libellePilier(rating.negativeDrivers[0].label).toLowerCase() : "profil de risque"} : ${rating.negativeDrivers[0]?.rationale ?? "à surveiller."}`,
   ];
   if (country.isAggregate) {
     bullets.push("Agrégat de zone : les dispersions internes ne sont pas reflétées par ces scores.");

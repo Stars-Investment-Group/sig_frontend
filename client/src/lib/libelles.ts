@@ -228,6 +228,43 @@ export const DYNAMIQUE: Record<string, { mot: string; point: string }> = {
   Deteriorating: { mot: "En dégradation", point: "bg-red-500" },
 };
 
+/** Orientation de politique monétaire — mêmes mots que la page Régimes. */
+const POLITIQUE: Record<string, string> = {
+  Accommodative: "Accommodante",
+  Neutral: "Neutre",
+  Tight: "Restrictive",
+};
+
+export function libellePolitique(stance: string): string {
+  return POLITIQUE[stance] ?? stance;
+}
+
+/**
+ * Les sept piliers de la notation. Les moteurs et freins de la notation ne
+ * portent que le libellé anglais du pilier (« Macro Strength »), d'où la
+ * double entrée : par clé et par libellé.
+ */
+const PILIERS: Record<string, string> = {
+  macroStrength: "Solidité macroéconomique",
+  macroResilience: "Résilience macroéconomique",
+  fiscalCapacity: "Capacité budgétaire",
+  externalResilience: "Résilience extérieure",
+  politicalInstitutionalQuality: "Qualité politique et institutionnelle",
+  structuralOpportunity: "Potentiel structurel",
+  marketAttractiveness: "Attractivité des marchés",
+  "Macro Strength": "Solidité macroéconomique",
+  "Macro Resilience": "Résilience macroéconomique",
+  "Fiscal Capacity": "Capacité budgétaire",
+  "External Resilience": "Résilience extérieure",
+  "Political & Institutional Quality": "Qualité politique et institutionnelle",
+  "Structural Opportunity": "Potentiel structurel",
+  "Market Attractiveness": "Attractivité des marchés",
+};
+
+export function libellePilier(cleOuLibelle: string): string {
+  return PILIERS[cleOuLibelle] ?? cleOuLibelle;
+}
+
 /** Importance d'un evenement du calendrier. */
 export const IMPORTANCE: Record<string, { mot: string; point: string }> = {
   High: { mot: "Élevée", point: "bg-red-500" },

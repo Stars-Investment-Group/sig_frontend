@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Flag } from "@/components/Flag";
 import { Breadcrumb } from "@/components/common/Breadcrumb";
 import { COUNTRY_TABS, DEFAULT_TAB, isCountryTab } from "@/components/country/tabs";
+import { dateLongue } from "@/components/country/shared";
 import { getCountryProfile } from "@/data/countryProfile";
 import { useCountrySources } from "@/api/countrySources";
 import { sourceAttr } from "@/api/useApiData";
 import { STATIC_COUNTRIES } from "@/data/mockData";
 import { useI18n } from "@/lib/i18n";
+import { libelleRevenu, nomPays, nomRegion } from "@/lib/libelles";
 import { cn } from "@/lib/utils";
 import { exporterPdf, partagerLien } from "@/lib/partage";
 import { DetailPrive } from "@/auth/Gate";
@@ -22,6 +24,13 @@ import { useAccessState } from "@/auth/AuthContext";
  * partagé rouvre exactement la même vue, et la recherche globale peut pointer
  * sur un onglet précis. Les anciens liens `?code=XXX` restent honorés puis
  * réécrits vers la forme canonique.
+ *
+ * Refonte du 2026-12-11 : l'en-tête parle français (région, revenu, date en
+ * toutes lettres), la date rejoint la ligne de description au lieu d'un bloc
+ * à part, et le sélecteur de pays est trié par nom français — on cherche
+ * « Sénégal » à la lettre S, pas après le Royaume-Uni. Au téléphone, les six
+ * onglets tiennent sur une grille visible d'un coup au lieu d'une barre qui
+ * défilait de côté et cachait la moitié des sections.
  */
 
 /** Pays affiché par défaut — le pays vitrine des maquettes. */
@@ -84,12 +93,14 @@ export function CountriesPage() {
       : t(activeTab.i18nKey)
     : "";
 
+  const nom = nomPays(country.code, country.name);
+
   return (
     <div className="space-y-6" {...sourceAttr(sources.fromApi)}>
       <CountryHeader
         tabLabel={activeTabLabel}
         code={country.code}
-        name={country.name}
+        name={nom}
         region={country.region}
         subregion={country.subregion}
         incomeLevel={country.incomeLevel}
@@ -112,7 +123,7 @@ export function CountriesPage() {
       ) : (
         <DetailPrive
           quoi={`L'onglet « ${activeTabLabel} »`}
-          detail={`Le résumé de ${country.name} reste consultable librement. L'analyse détaillée (notation, séries, prévisions et signaux) demande un compte, et vous serez ramené sur cet onglet.`}
+          detail={`Le résumé de ${nom} reste consultable librement. L'analyse détaillée (notation, séries, prévisions et signaux) demande un compte, et vous serez ramené sur cet onglet.`}
         >
           <Suspense fallback={<TabLoader />}>
             {tab === "notation" && <NotationRiskTab profile={profile} />}
@@ -140,6 +151,11 @@ function comparisonCodes(code: string): string {
   return [code, ...peers.map((p) => p.code)].join(",");
 }
 
+/** Les pays du sélecteur, par ordre alphabétique de leur nom français. */
+const PAYS_TRIES = [...STATIC_COUNTRIES].sort((a, b) =>
+  nomPays(a.code, a.name).localeCompare(nomPays(b.code, b.name), "fr")
+);
+
 /* =========================================================================
  * En-tête pays
  * ========================================================================= */
@@ -158,6 +174,7 @@ function CountryHeader({
   /** Libelle de l'onglet courant, dernier segment du fil d'Ariane. */
   tabLabel: string;
   code: string;
+  /** Nom deja traduit en francais. */
   name: string;
   region: string;
   subregion: string | null;
@@ -166,12 +183,15 @@ function CountryHeader({
   onSelect: (code: string) => void;
   onCompare: (code: string) => void;
 }) {
-  const tags = [region, subregion, incomeLevel ? `${incomeLevel} income` : null].filter(
-    Boolean
-  ) as string[];
+  // La sous-region repete parfois la region (« UEMOA ») : on ne l'ecrit qu'une fois.
+  const tags = [
+    nomRegion(region),
+    subregion && subregion !== region ? nomRegion(subregion) : null,
+    incomeLevel ? `Revenu ${libelleRevenu(incomeLevel).toLowerCase()}` : null,
+  ].filter(Boolean) as string[];
 
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         {/* Les planches P5 a P9 posent un fil d'Ariane au-dessus du titre. Il
             remplace le surtitre de P2 : il dit la meme chose, et il navigue. */}
@@ -183,41 +203,29 @@ function CountryHeader({
           ]}
         />
         <div className="mt-1.5 flex min-w-0 items-center gap-3">
-          <Flag code={code} size={36} />
+          <Flag code={code} size={32} />
           <h1 className="truncate text-2xl font-bold text-foreground">{name}</h1>
         </div>
-        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
-          {tags.map((tag, i) => (
-            <span key={tag} className="flex items-center gap-1.5">
-              {i > 0 && <span aria-hidden="true">·</span>}
-              {tag}
-            </span>
-          ))}
+        <p className="mt-1 text-sm text-muted-foreground">
+          {tags.join(" · ")}
+          <span className="block sm:inline">
+            <span className="hidden sm:inline"> · </span>
+            Mis à jour le {dateLongue(lastUpdated)}
+          </span>
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        {/* La maquette pose la date comme un bloc libelle, pas comme une phrase. */}
-        <div className="leading-tight">
-          <p className="text-[11px] text-muted-foreground">Dernière mise à jour</p>
-          <p className="text-sm font-medium text-foreground">
-            {lastUpdated.toLocaleDateString("fr-FR", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}
-          </p>
-        </div>
-        <div className="relative print:hidden">
+      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto print:hidden">
+        <div className="relative w-full sm:w-auto">
           <select
             value={code}
             onChange={(e) => onSelect(e.target.value)}
             aria-label="Choisir un pays"
-            className="appearance-none rounded-md border border-border bg-card px-3 py-2 pr-8 text-sm font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            className="h-9 w-full appearance-none rounded-md border border-border bg-card pl-3 pr-8 text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:w-52"
           >
-            {STATIC_COUNTRIES.map((c) => (
+            {PAYS_TRIES.map((c) => (
               <option key={c.code} value={c.code}>
-                {c.name}
+                {nomPays(c.code, c.name)}
               </option>
             ))}
           </select>
@@ -226,30 +234,31 @@ function CountryHeader({
         <Button
           variant="outline"
           size="sm"
-          className="gap-2 print:hidden"
+          className="h-9 gap-1.5"
           onClick={() => onCompare(code)}
           title="Comparer ce pays à ses pairs"
         >
-          <GitCompare className="h-4 w-4" /> Comparer
+          <GitCompare className="h-4 w-4" aria-hidden="true" /> Comparer
         </Button>
         {/* Ces deux boutons n'avaient aucun `onClick` : on cliquait, rien ne
             se passait. Voir `lib/partage.ts`. */}
         <Button
+          variant="outline"
           size="sm"
-          className="gap-2 print:hidden"
-          onClick={exporterPdf}
-          title="Ouvre l'impression : choisissez « Enregistrer au format PDF »"
+          className="h-9 gap-1.5"
+          onClick={() => partagerLien(`${name} · SIG Global Macro Tracker`)}
+          title="Copier le lien de cette fiche"
         >
-          <Download className="h-4 w-4" /> PDF
+          <Share2 className="h-4 w-4" aria-hidden="true" /> Partager
         </Button>
         <Button
           variant="outline"
           size="sm"
-          className="gap-2 print:hidden"
-          onClick={() => partagerLien(`${name} · SIG Global Macro Tracker`)}
-          title="Copier le lien de cette fiche"
+          className="h-9 gap-1.5"
+          onClick={exporterPdf}
+          title="Ouvre l'impression : choisissez « Enregistrer au format PDF »"
         >
-          <Share2 className="h-4 w-4" /> Partager
+          <Download className="h-4 w-4" aria-hidden="true" /> PDF
         </Button>
       </div>
     </div>
@@ -260,6 +269,17 @@ function CountryHeader({
  * Barre d'onglets
  * ========================================================================= */
 
+/**
+ * Deux formes pour une meme liste. Sous 1280 px, une grille de boutons (deux
+ * colonnes au telephone, trois sur tablette) : les six sections se voient
+ * d'un coup, ce que la barre defilante ne permettait pas — elle en cachait
+ * trois sur quatre au telephone, sans rien qui le signale. A partir de
+ * 1280 px, la barre soulignee classique, qui y tient sur une ligne.
+ *
+ * Les icones des onglets sont retirees : six pictogrammes a cote de six mots
+ * n'apprenaient rien, et prenaient la place dont les libelles francais, plus
+ * longs, ont besoin. Seul reste le cadenas, qui, lui, informe.
+ */
 function CountryTabBar({
   active,
   countryCode,
@@ -276,13 +296,13 @@ function CountryTabBar({
     <div
       role="tablist"
       aria-label="Sections de la fiche pays"
-      // Barre de defilement fine : la barre native de Windows, avec ses
-      // fleches, faisait une bande grise plus visible que les onglets.
-      className="-mx-1 flex gap-1 overflow-x-auto border-b border-border px-1 [scrollbar-width:thin] print:hidden"
+      className={cn(
+        "grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 sm:grid-cols-3 print:hidden",
+        "xl:flex xl:gap-1 xl:overflow-x-auto xl:rounded-none xl:border-b xl:border-border xl:bg-transparent xl:p-0"
+      )}
     >
       {COUNTRY_TABS.map((item) => {
         const selected = item.slug === active;
-        const Icon = item.icon;
         const label = t(item.i18nKey);
         return (
           <button
@@ -292,17 +312,20 @@ function CountryTabBar({
             aria-selected={selected}
             onClick={() => navigate(`/countries/${countryCode}/${item.slug}`)}
             className={cn(
-              "flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-xs font-medium transition-colors",
+              "flex min-w-0 items-center justify-center gap-1.5 rounded-md px-2 py-2 text-xs font-medium transition-colors",
+              "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "xl:-mb-px xl:shrink-0 xl:justify-start xl:whitespace-nowrap xl:rounded-none xl:border-b-2 xl:px-3 xl:py-2.5",
               selected
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:border-border hover:text-foreground"
+                ? "bg-background text-foreground shadow-sm xl:border-primary xl:bg-transparent xl:text-primary xl:shadow-none"
+                : "text-muted-foreground hover:text-foreground xl:border-transparent xl:hover:border-border"
             )}
           >
-            <Icon className="h-3.5 w-3.5" />
-            {label === item.i18nKey ? item.label : label}
+            <span className="min-w-0 text-center leading-tight xl:text-left">
+              {label === item.i18nKey ? item.label : label}
+            </span>
             {verrouille && item.slug !== DEFAULT_TAB && (
               <Lock
-                className="h-3 w-3 opacity-60"
+                className="h-3 w-3 shrink-0 opacity-60"
                 aria-label="Réservé aux titulaires d'un compte"
               />
             )}
@@ -313,15 +336,12 @@ function CountryTabBar({
   );
 }
 
+/** Squelette du chargement d'un onglet : la forme de la page qui arrive. */
 function TabLoader() {
   return (
     <div className="space-y-4" aria-busy="true" aria-label="Chargement de l'onglet">
-      <div className="h-24 animate-pulse rounded-lg border border-border bg-card" />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-40 animate-pulse rounded-lg border border-border bg-card" />
-        ))}
-      </div>
+      <div className="h-28 animate-pulse rounded-lg border border-border bg-card" />
+      <div className="h-64 animate-pulse rounded-lg border border-border bg-card" />
     </div>
   );
 }
