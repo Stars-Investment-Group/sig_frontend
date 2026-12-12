@@ -289,7 +289,7 @@ function InstantaneMacro() {
 
         <Carte
           titre="Inflation et taux directeur"
-          sousTitre={`En %, bande cible de la BCEAO de 2 à 4 % · p : prévision`}
+          sousTitre={`En %, bande cible de la BCEAO de 1 à 3 % · p : prévision`}
         >
           <Graphe
             legende={[
@@ -681,18 +681,20 @@ function InflationRateChart() {
   const iw = W - pad.left - pad.right, ih = H - pad.top - pad.bottom;
   const x = (i: number) => pad.left + (i / (data.length - 1)) * iw;
   const y = (v: number) => pad.top + ((max - v) / range) * ih;
-  // L'axe est inversé : y(4) est le haut de la bande de cible, y(2) le bas.
-  const targetTop = y(4), targetBottom = y(2);
+  // Cible de la BCEAO : 2 % plus ou moins 1 point, soit 1 à 3 % (la
+  // planche disait « 2 à 4 % », corrigé le 2026-12-12 sur décision du
+  // propriétaire). L'axe est inversé : y(3) est le haut de la bande, y(1) le bas.
+  const targetTop = y(3), targetBottom = y(1);
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
       className="w-full"
       role="img"
-      aria-label="Inflation et taux directeur de 2024 à 2027, avec la bande cible de 2 à 4 %"
+      aria-label="Inflation et taux directeur de 2024 à 2027, avec la bande cible de 1 à 3 %"
     >
       <rect x={pad.left} y={targetTop} width={iw} height={targetBottom - targetTop} className="fill-amber-500/15" />
       <text x={pad.left + 4} y={targetTop - 4} fontSize={TEXTE} className="fill-amber-600 dark:fill-amber-400">
-        {`Cible 2 à 4 %`}
+        {`Cible 1 à 3 %`}
       </text>
       {[0, 1, 2, 3, 4, 5, 6].map((g) => (
         <g key={g}>

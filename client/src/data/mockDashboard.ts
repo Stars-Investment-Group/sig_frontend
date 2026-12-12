@@ -767,7 +767,7 @@ export const growthForecastVsConsensus: { year: string; sig: number; consensus: 
   { year: "2027F", sig: 7.0, consensus: 6.7, low: 6.4, high: 7.4 },
 ];
 
-/** Inflation vs Taux directeur path + bande cible 2-4%. */
+/** Inflation et taux directeur ; la bande cible BCEAO (1 à 3 %) est tracée par le graphique. */
 export const inflationRatePath: { year: string; inflation: number; rate: number }[] = [
   { year: "2024", inflation: 3.1, rate: 4.50 },
   { year: "2025F", inflation: 2.3, rate: 3.00 },
@@ -853,7 +853,10 @@ export const marketTableData: MarketTableRow[] = [
   { metric: "10Y Yield", value: "6.85%" },
   { metric: "Spread EMBI (pb)", value: "385" },
   { metric: "CDS 5Y (bps)", value: "240" },
-  { metric: "Eurobond 2032", value: "6.30%" },
+  // Rendement mesuré du `CIGV 4.8750 30-Jan-2032`, bulletin UMOA-Titres
+  // (voir CLAUDE.md). Le 6,30 % qui était ici était fabriqué et déjà retiré
+  // de data/markets.ts ; corrigé le 2026-12-12 sur décision du propriétaire.
+  { metric: "Eurobond 2032", value: "5.84%" },
 ];
 
 /* ================= Module 5: Strategic Sector Monitor (Cocoa) ================= */
