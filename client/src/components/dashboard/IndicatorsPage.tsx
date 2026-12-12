@@ -1,10 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Flag } from "@/components/Flag";
 import { Sparkline } from "@/components/dashboard/Sparkline";
-import { Search, SlidersHorizontal, Minus, ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { Search, Minus, ArrowDownRight, ArrowUpRight } from "lucide-react";
 import {
   INDICATOR_BLOCKS,
   INDICATOR_POLARITY,
@@ -19,7 +17,7 @@ import { sourceAttr } from "@/api/useApiData";
 import { getRegime } from "@/data/mockData";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { libelleBloc } from "@/lib/libelles";
+import { libelleBloc, libelleRegime, nombreFr, nomRegion } from "@/lib/libelles";
 import { InflationUemoaCard } from "@/components/dashboard/InflationUemoaCard";
 import { FinancesUemoaCard } from "@/components/dashboard/FinancesUemoaCard";
 import { PrixUemoaCard } from "@/components/dashboard/PrixUemoaCard";
@@ -44,22 +42,9 @@ import { PrixUemoaCard } from "@/components/dashboard/PrixUemoaCard";
  *    de mois d'importations.
  */
 
-const REGIME_FR: Record<string, string> = {
-  Expansion: "Expansion",
-  Recovery: "Récupération",
-  Transition: "Transition",
-  Recession: "Récession",
-};
-
-const REGIME_CLS: Record<string, string> = {
-  Expansion: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400",
-  Recovery: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400",
-  Transition: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400",
-  Recession: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400",
-};
-
-/** Couleur du point de regime dans la liste du telephone : la meme teinte
- *  que la pastille du tableau, pour qu'un regime se lise pareil partout. */
+/** Couleur du point de regime, au telephone comme dans le tableau : un point
+ *  et un mot, comme sur les autres pages (refonte du 2026-12-12 — la
+ *  pastille coloree du tableau est partie). */
 const REGIME_POINT: Record<string, string> = {
   Expansion: "bg-blue-500",
   Recovery: "bg-green-500",
@@ -116,14 +101,12 @@ function cellOf(
   };
 }
 
-const format = (value: number | null, unit: string) =>
-  value === null ? "—" : `${value.toFixed(1)}${unit}`;
-
-/** Meme valeur, a la francaise : virgule, vrai signe moins, espace insecable
- *  avant « % ». Sert a la liste du telephone ; le tableau garde `format`. */
+/** Une valeur a la francaise : virgule, vrai signe moins, espace insecable
+ *  avant « % ». Le tableau l'utilise aussi depuis le 2026-12-12 : il
+ *  ecrivait « 6.0% » a cote de pages qui ecrivent « 6,0 % ». */
 const formatFr = (value: number | null, unit: string) => {
   if (value === null) return "—";
-  const nombre = value.toFixed(1).replace(".", ",").replace("-", "\u2212");
+  const nombre = nombreFr(value, 1);
   return unit === "%" ? `${nombre}\u00a0%` : `${nombre}${unit}`;
 };
 
@@ -179,13 +162,17 @@ export function IndicatorsPage() {
       });
   }, [indicators, active, query, riskFilter, regionFilter, series.data, parCode]);
 
-  // Statistiques de la bande de resume, sur l'indicateur selectionne.
-  const values = active
-    ? rows.map((r) => r.cells.get(active.code)?.value).filter((v): v is number => v !== null && v !== undefined)
+  // Statistiques de la bande de resume, sur l'indicateur selectionne. Le
+  // plus haut et le plus bas disent desormais a quel pays ils appartiennent :
+  // un maximum sans nom obligeait a le chercher dans le tableau.
+  const mesures = active
+    ? rows
+        .map((r) => ({ nom: r.name, v: r.cells.get(active.code)?.value }))
+        .filter((m): m is { nom: string; v: number } => m.v !== null && m.v !== undefined)
     : [];
-  const avg = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
-  const hi = values.length ? Math.max(...values) : 0;
-  const lo = values.length ? Math.min(...values) : 0;
+  const avg = mesures.length ? mesures.reduce((a, m) => a + m.v, 0) / mesures.length : null;
+  const plusHaut = mesures.reduce<(typeof mesures)[number] | null>((a, m) => (!a || m.v > a.v ? m : a), null);
+  const plusBas = mesures.reduce<(typeof mesures)[number] | null>((a, m) => (!a || m.v < a.v ? m : a), null);
   const up = active ? rows.filter((r) => r.cells.get(active.code)?.tone === "up").length : 0;
   const down = active ? rows.filter((r) => r.cells.get(active.code)?.tone === "down").length : 0;
 
@@ -202,14 +189,9 @@ export function IndicatorsPage() {
   return (
     <div className="space-y-6" {...sourceAttr(series.fromApi)}>
       {/* ===== En-tête ===== */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-            <SlidersHorizontal className="h-6 w-6 text-primary" /> {t("page.indicators.title")}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("page.indicators.subtitle")}</p>
-        </div>
-        <p className="text-xs text-muted-foreground">Catalogue du module 2 · 24 indicateurs</p>
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">{t("page.indicators.title")}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t("page.indicators.subtitle")}</p>
       </div>
 
       {/* ===== L'inflation reelle de l'UEMOA, en tete de page.
@@ -247,60 +229,14 @@ export function IndicatorsPage() {
       </nav>
 
       {/* ===== Résumé de l'indicateur sélectionné ===== */}
-      {active && (
-        <Card className="card-surface overflow-hidden">
-          {/* Couleur du bloc en aplat : le degrade ne disait rien de plus. */}
-          <div className="h-1.5 w-full" style={{ background: color }} />
-          <CardContent className="grid grid-cols-2 gap-6 p-6 md:grid-cols-4">
-            <div>
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                Moyenne · {active.shortName}
-              </p>
-              <p className="mt-1 text-3xl font-bold tabular-nums text-foreground">
-                {avg.toFixed(1)}
-                <span className="text-base font-medium text-muted-foreground">{active.unit}</span>
-              </p>
-            </div>
-            <div>
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">Maximum</p>
-              <p className="mt-1 text-3xl font-bold tabular-nums text-foreground">
-                {hi.toFixed(1)}
-                <span className="text-base font-medium text-muted-foreground">{active.unit}</span>
-              </p>
-            </div>
-            <div>
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">Minimum</p>
-              <p className="mt-1 text-3xl font-bold tabular-nums text-foreground">
-                {lo.toFixed(1)}
-                <span className="text-base font-medium text-muted-foreground">{active.unit}</span>
-              </p>
-            </div>
-            <div>
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                Mouvement sur un mois
-              </p>
-              {/* Oriente : « amélioration » et non « hausse ». Une inflation qui
-                  monte n'est pas une bonne nouvelle. */}
-              <div className="mt-1 flex flex-wrap items-center gap-2">
-                <Badge className="bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400">
-                  {up} en amélioration
-                </Badge>
-                <Badge className="bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400">
-                  {down} en dégradation
-                </Badge>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* ===== Sélecteur d'indicateur dans le bloc =====
-           Au téléphone, une rangée de pastilles qui défile du doigt : les
-           cartes, deux par ligne, repoussaient la liste des pays d'un écran. */}
+           Une rangée de pastilles, qui défile du doigt au téléphone et passe
+           à la ligne ailleurs. Les sept grandes cartes qu'elle remplace
+           prenaient deux rangées pour ne dire qu'un nom. */}
       <div
         role="group"
         aria-label="Indicateur affiché"
-        className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:hidden"
+        className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
       >
         {indicators.map((indicator) => {
           const isActive = active?.code === indicator.code;
@@ -321,41 +257,58 @@ export function IndicatorsPage() {
           );
         })}
       </div>
-      <div className="hidden grid-cols-2 gap-3 sm:grid sm:grid-cols-3 xl:grid-cols-4">
-        {indicators.map((indicator) => {
-          const isActive = active?.code === indicator.code;
-          return (
-            <button
-              key={indicator.code}
-              onClick={() => setActiveCode(indicator.code)}
-              aria-pressed={isActive}
-              className={cn(
-                "rounded-lg border p-4 text-left transition-colors",
-                isActive
-                  ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                  : "border-border bg-card hover:border-primary/40"
-              )}
-            >
-              {/* Ni halo ni mention « actif » : la bordure et le fond bleus
-                  disent deja quelle carte est choisie, et aria-pressed le dit
-                  aux lecteurs d'ecran. */}
-              <span
-                className="block h-2.5 w-2.5 rounded-full"
-                style={{ background: color }}
-              />
-              <p className="mt-3 text-sm font-semibold text-foreground">{indicator.shortName}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {indicator.family === "leading"
-                  ? "Avancé"
-                  : indicator.family === "coincident"
-                    ? "Coïncident"
-                    : "Retardé"}{" "}
-                · {indicator.frequency === "Monthly" ? "mensuel" : "trimestriel"}
-              </p>
-            </button>
-          );
-        })}
-      </div>
+
+      {/* ===== Bande de chiffres de l'indicateur choisi ===== */}
+      {active && (
+        <section
+          aria-label={`Résumé · ${active.shortName}`}
+          className="card-surface grid grid-cols-2 gap-px overflow-hidden bg-border md:grid-cols-4 [&>*]:bg-card"
+        >
+          <div className="px-4 py-3">
+            <p className="text-xs text-muted-foreground">
+              Moyenne · {mesures.length} pays
+            </p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums text-foreground">
+              {formatFr(avg, active.unit)}
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {active.family === "leading"
+                ? "Avancé"
+                : active.family === "coincident"
+                  ? "Coïncident"
+                  : "Retardé"}{" "}
+              · {active.frequency === "Monthly" ? "mensuel" : "trimestriel"}
+            </p>
+          </div>
+          <div className="px-4 py-3">
+            <p className="text-xs text-muted-foreground">Plus haut</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums text-foreground">
+              {formatFr(plusHaut?.v ?? null, active.unit)}
+            </p>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">{plusHaut?.nom ?? "—"}</p>
+          </div>
+          <div className="px-4 py-3">
+            <p className="text-xs text-muted-foreground">Plus bas</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums text-foreground">
+              {formatFr(plusBas?.v ?? null, active.unit)}
+            </p>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">{plusBas?.nom ?? "—"}</p>
+          </div>
+          <div className="px-4 py-3">
+            {/* Oriente : « amélioration » et non « hausse ». Une inflation qui
+                monte n'est pas une bonne nouvelle. */}
+            <p className="text-xs text-muted-foreground">Sur un mois</p>
+            <p className="mt-2 flex items-center gap-2 text-sm text-foreground">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-green-500" />
+              {up} en amélioration
+            </p>
+            <p className="mt-1 flex items-center gap-2 text-sm text-foreground">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-red-500" />
+              {down} en dégradation
+            </p>
+          </div>
+        </section>
+      )}
 
       {/* ===== Filtres ===== */}
       <div className="flex flex-wrap items-center gap-3">
@@ -387,7 +340,7 @@ export function IndicatorsPage() {
           <option value="all">Toutes les régions</option>
           {regions.map((region) => (
             <option key={region} value={region}>
-              {region}
+              {nomRegion(region)}
             </option>
           ))}
         </select>
@@ -426,7 +379,7 @@ export function IndicatorsPage() {
                         <span className="block truncate text-sm font-medium text-foreground">{r.name}</span>
                         <span className="flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
                           <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", REGIME_POINT[r.regime] ?? "bg-muted-foreground")} />
-                          {REGIME_FR[r.regime] ?? r.regime} · {r.region}
+                          {libelleRegime(r.regime)} · {nomRegion(r.region)}
                         </span>
                       </span>
                     </span>
@@ -452,7 +405,7 @@ export function IndicatorsPage() {
                           ) : (
                             <Minus className="h-3 w-3" />
                           )}
-                          {Math.abs(cell?.delta ?? 0).toFixed(1).replace(".", ",")}
+                          {nombreFr(Math.abs(cell?.delta ?? 0), 1)}
                         </span>
                       </span>
                     )}
@@ -469,9 +422,9 @@ export function IndicatorsPage() {
         <div className="tableau-long">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <tr className="border-b border-border text-left text-xs text-muted-foreground">
                 <th className="th-collant px-4 py-3 font-medium">Pays</th>
-                <th className="th-collant px-4 py-3 text-center font-medium">Régime</th>
+                <th className="th-collant px-4 py-3 font-medium">Régime</th>
                 {indicators.map((indicator) => (
                   <th key={indicator.code} className="th-collant px-3 py-3 text-right font-medium">
                     <button
@@ -501,15 +454,16 @@ export function IndicatorsPage() {
                     >
                       <Flag code={r.code} size={18} />
                       <span>
-                        <span className="block font-medium text-foreground">{r.name}</span>
-                        <span className="block text-[11px] text-muted-foreground">{r.region}</span>
+                        <span className="block whitespace-nowrap font-medium text-foreground">{r.name}</span>
+                        <span className="block text-[11px] text-muted-foreground">{nomRegion(r.region)}</span>
                       </span>
                     </Link>
                   </td>
-                  <td className="px-4 py-2.5 text-center">
-                    <Badge className={REGIME_CLS[r.regime]}>
-                      {REGIME_FR[r.regime] ?? r.regime}
-                    </Badge>
+                  <td className="whitespace-nowrap px-4 py-2.5">
+                    <span className="flex items-center gap-2 text-sm text-foreground">
+                      <span className={cn("h-2 w-2 shrink-0 rounded-full", REGIME_POINT[r.regime] ?? "bg-muted-foreground")} />
+                      {libelleRegime(r.regime)}
+                    </span>
                   </td>
                   {indicators.map((indicator) => {
                     const cell = r.cells.get(indicator.code);
@@ -522,7 +476,7 @@ export function IndicatorsPage() {
                           strong ? "font-bold text-foreground" : "text-foreground"
                         )}
                       >
-                        {format(cell?.value ?? null, indicator.unit)}
+                        {formatFr(cell?.value ?? null, indicator.unit)}
                         <span
                           className={cn(
                             "ml-1.5 inline-flex items-center gap-0.5 text-xs",
@@ -540,7 +494,7 @@ export function IndicatorsPage() {
                           ) : (
                             <Minus className="h-3 w-3" />
                           )}
-                          {Math.abs(cell?.delta ?? 0).toFixed(1)}
+                          {nombreFr(Math.abs(cell?.delta ?? 0), 1)}
                         </span>
                       </td>
                     );
