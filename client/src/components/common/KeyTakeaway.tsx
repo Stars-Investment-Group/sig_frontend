@@ -32,7 +32,7 @@ const TONES: Record<Tone, { wrap: string; icon: string; Icon: typeof Info }> = {
 export function KeyTakeaway({
   children,
   tone = "neutral",
-  label = "Key Takeaway",
+  label = "À retenir",
   className,
 }: {
   children: ReactNode;

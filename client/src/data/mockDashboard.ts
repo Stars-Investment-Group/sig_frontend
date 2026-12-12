@@ -707,37 +707,37 @@ export interface StrategicSector {
 
 export const strategicSectors: StrategicSector[] = [
   {
-    name: "Chaine de valeur cacao",
+    name: "Chaîne de valeur cacao",
     impact: "High",
     summary:
-      "Premier producteur mondial de cacao, environ 40% de l'offre globale. La montee en transformation locale est le levier de valeur.",
+      "Premier producteur mondial de cacao, environ 40\u00a0% de l'offre mondiale. La montée en transformation locale est le levier de valeur.",
     stats: [
       { label: "Production 2026", value: "2,2 Mt" },
       { label: "Recettes export", value: "4,78 Md USD" },
-      { label: "Part de marche", value: "~40%" },
+      { label: "Part de marché", value: "~40\u00a0%" },
     ],
     outlook: "Favorable",
     drivers: [
-      "Ameliorer le rendement et le revenu producteur",
-      "Qualite et tracabilite",
-      "Developper la transformation locale",
+      "Améliorer le rendement et le revenu producteur",
+      "Qualité et traçabilité",
+      "Développer la transformation locale",
     ],
   },
   {
-    name: "Logistique & connectivite",
+    name: "Logistique et connectivité",
     impact: "High",
     summary:
-      "Les investissements en infrastructure renforcent la competitivite a l'export et l'integration regionale.",
+      "Les investissements en infrastructure renforcent la compétitivité à l'export et l'intégration régionale.",
     stats: [
       { label: "Trafic portuaire", value: "36,5 Mt" },
       { label: "Rang facilitation", value: "92 / 139" },
       { label: "Corridor", value: "Abidjan-Ouaga" },
     ],
-    outlook: "En amelioration",
+    outlook: "En amélioration",
     drivers: [
-      "Etendre la capacite portuaire",
-      "Numeriser les douanes et la logistique",
-      "Entretien du reseau routier",
+      "Étendre la capacité portuaire",
+      "Numériser les douanes et la logistique",
+      "Entretien du réseau routier",
     ],
   },
 ];

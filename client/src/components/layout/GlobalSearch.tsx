@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { Search, CornerDownLeft } from "lucide-react";
 import { Flag } from "@/components/Flag";
 import { STATIC_COUNTRIES } from "@/data/mockData";
+import { nomPays } from "@/lib/libelles";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +16,12 @@ import { cn } from "@/lib/utils";
 interface Result {
   id: string;
   label: string;
+  /**
+   * Autre nom cherché mais jamais affiché : l'ancien libellé anglais d'une
+   * page. Les libellés sont en français depuis le 2026-12-12, mais
+   * « watchlist » ou « settings » doivent toujours trouver.
+   */
+  alias?: string;
   group: string;
   href: string;
   countryCode?: string;
@@ -27,23 +34,24 @@ const INDICATORS: { key: string; label: string }[] = [
   { key: "real_gdp_growth", label: "Croissance du PIB" },
 ];
 
-const PAGES: { label: string; href: string }[] = [
-  { label: "Global Overview", href: "/" },
-  { label: "Regions", href: "/regions" },
-  { label: "Countries", href: "/countries" },
-  { label: "Compare Countries", href: "/compare" },
-  { label: "Regimes", href: "/regimes" },
-  { label: "Indicators", href: "/indicators" },
-  { label: "Markets", href: "/markets" },
-  { label: "Themes Explorer", href: "/themes" },
-  { label: "Policy Tracker", href: "/policy" },
-  { label: "Calendar", href: "/calendar" },
-  { label: "Alerts", href: "/alerts" },
-  { label: "Watchlist", href: "/watchlist" },
-  { label: "Reports", href: "/reports" },
-  { label: "Data Explorer", href: "/data" },
-  { label: "Screener", href: "/screener" },
-  { label: "Settings", href: "/settings" },
+/** Mêmes noms que la barre latérale ; l'ancien libellé anglais reste cherchable. */
+const PAGES: { label: string; alias: string; href: string }[] = [
+  { label: "Vue globale", alias: "Global Overview", href: "/" },
+  { label: "Régions", alias: "Regions", href: "/regions" },
+  { label: "Pays", alias: "Countries", href: "/countries" },
+  { label: "Comparer des pays", alias: "Compare Countries", href: "/compare" },
+  { label: "Régimes", alias: "Regimes", href: "/regimes" },
+  { label: "Indicateurs", alias: "Indicators", href: "/indicators" },
+  { label: "Marchés", alias: "Markets", href: "/markets" },
+  { label: "Thèmes", alias: "Themes Explorer", href: "/themes" },
+  { label: "Tracker de Politique", alias: "Policy Tracker", href: "/policy" },
+  { label: "Calendrier", alias: "Calendar", href: "/calendar" },
+  { label: "Alertes", alias: "Alerts", href: "/alerts" },
+  { label: "Liste de suivi", alias: "Watchlist", href: "/watchlist" },
+  { label: "Rapports", alias: "Reports", href: "/reports" },
+  { label: "Explorateur de données", alias: "Data Explorer", href: "/data" },
+  { label: "Screener", alias: "Screener", href: "/screener" },
+  { label: "Paramètres", alias: "Settings", href: "/settings" },
 ];
 
 /** Minuscule sans accents, pour une comparaison tolérante. */
@@ -67,7 +75,7 @@ export function GlobalSearch() {
     () => [
       ...STATIC_COUNTRIES.map((c) => ({
         id: `country-${c.code}`,
-        label: c.name,
+        label: nomPays(c.code, c.name),
         group: "Pays",
         href: `/countries/${c.code}/summary`,
         countryCode: c.code,
@@ -81,6 +89,7 @@ export function GlobalSearch() {
       ...PAGES.map((p) => ({
         id: `page-${p.href}`,
         label: p.label,
+        alias: p.alias,
         group: "Pages",
         href: p.href,
       })),
@@ -91,7 +100,9 @@ export function GlobalSearch() {
   const results = useMemo(() => {
     const needle = fold(query.trim());
     if (!needle) return [];
-    return index.filter((r) => fold(r.label).includes(needle)).slice(0, MAX_RESULTS);
+    return index
+      .filter((r) => fold(r.label).includes(needle) || (r.alias !== undefined && fold(r.alias).includes(needle)))
+      .slice(0, MAX_RESULTS);
   }, [index, query]);
 
   useEffect(() => setHighlight(0), [query]);
