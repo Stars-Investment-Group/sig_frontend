@@ -1,3 +1,4 @@
+import { nombreFr } from "@/lib/libelles";
 import { cn } from "@/lib/utils";
 
 /**
@@ -86,7 +87,8 @@ export function Waterfall({
   const range = domainMax - domainMin;
 
   const toPct = (v: number) => ((domainMax - v) / range) * 100;
-  const fmt = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(decimals)}${unit}`;
+  // À la française (2026-12-12) : virgule, vrai signe moins, « + » d'une hausse.
+  const fmt = (v: number) => `${nombreFr(v, decimals, true)}${unit}`;
 
   const tone = { up: "bg-emerald-500", down: "bg-red-500" };
 
@@ -108,7 +110,7 @@ export function Waterfall({
                   className="absolute w-full text-center text-[10px] font-bold tabular-nums text-foreground"
                   style={{ top: `calc(${top}% - 15px)` }}
                 >
-                  {column.amount.toFixed(decimals)}
+                  {nombreFr(column.amount, decimals)}
                 </span>
               </div>
             );

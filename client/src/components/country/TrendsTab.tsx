@@ -1,11 +1,10 @@
+import type { ReactNode } from "react";
+import { Link } from "wouter";
 import { ArrowDown, ArrowRight, ArrowUp, Minus, Zap } from "lucide-react";
-import { DeltaBadge } from "@/components/common/DeltaBadge";
 import { Heatmap } from "@/components/common/Heatmap";
-import { KeyTakeaway } from "@/components/common/KeyTakeaway";
-import { SectionCard, SubHeading } from "@/components/common/SectionCard";
-import { ScoreBar, ScoreGauge } from "@/components/common/ScoreGauge";
+import { ScoreBar } from "@/components/common/ScoreGauge";
 import { Sparkline } from "@/components/dashboard/Sparkline";
-import { MomentumBadge } from "@/components/country/shared";
+import { ARetenir } from "@/components/country/shared";
 import type { CountryProfile } from "@/data/countryProfile";
 import {
   INDICATOR_BLOCKS,
@@ -16,7 +15,7 @@ import {
   indicatorsByFamily,
 } from "@/data/mockData";
 import { cn } from "@/lib/utils";
-import { libelleBloc, libelleCategorie } from "@/lib/libelles";
+import { DYNAMIQUE, libelleBloc, libelleCategorie, libelleRegime, nombreFr, pourcentFr } from "@/lib/libelles";
 
 /**
  * Onglet Trends & Signals — planche P5.
@@ -27,6 +26,14 @@ import { libelleBloc, libelleCategorie } from "@/lib/libelles";
  * familles), mais le calcul est le bon, donc l'elargissement du catalogue
  * suffira. Le manque est dit a l'ecran plutot que comble par des series
  * inventees.
+ *
+ * Refonte du 2026-12-11 : les cinq cartes du haut deviennent une bande de
+ * chiffres ; les tableaux (matrice, familles d'indicateurs, journal,
+ * revisions) deviennent des listes qui tiennent sur un telephone sans
+ * defilement horizontal ; les pastilles anglaises deviennent un point de
+ * couleur suivi du mot francais. Tout est traduit **a l'affichage** : les
+ * valeurs que le code compare (« Positive », « pp », « 2026-07 ») restent
+ * telles quelles dans les donnees. Aucun calcul n'a change.
  */
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -90,6 +97,82 @@ function trendStrength(countryCode: string, indicatorCode: string, lag: number):
   return round2(Math.max(-1, Math.min(1, oriented / scale)));
 }
 
+/* =========================================================================
+ * Affichage a la francaise
+ * ========================================================================= */
+
+/**
+ * Une valeur et son unite, telles qu'on les lit en francais : « 4,2 % »,
+ * « −2,6 % PIB », « 3,4 mois ». Un indice (« idx ») n'a pas d'unite a
+ * afficher : « 52,1 » se lit seul, l'intitule dit deja de quoi il s'agit.
+ */
+function avecUnite(valeur: number, unite: string, decimales = 1): string {
+  const u = unite.trim();
+  if (u === "%") return pourcentFr(valeur, decimales);
+  if (u === "" || u === "idx") return nombreFr(valeur, decimales);
+  return `${nombreFr(valeur, decimales)} ${u}`;
+}
+
+const MOIS = [
+  "janv.", "févr.", "mars", "avr.", "mai", "juin",
+  "juil.", "août", "sept.", "oct.", "nov.", "déc.",
+];
+
+/**
+ * « 2026-07 » devient « juil. 2026 » : la planche date ses colonnes. Une
+ * periode d'une autre forme (trimestre servi par l'API, par exemple)
+ * s'affiche telle quelle plutot que de produire « undefined ».
+ */
+function monthLabel(period: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(period);
+  if (!m) return period;
+  return `${MOIS[Number(m[2]) - 1] ?? m[2]} ${m[1]}`;
+}
+
+/** « pp » est l'unite stockee ; on lit « pt », et « pts » a partir de deux. */
+function unitePoints(valeur: number): string {
+  return Math.abs(valeur) >= 2 ? "pts" : "pt";
+}
+
+/** Sens d'une force de tendance, avec les seuils historiques de l'onglet. */
+type Sens = "hausse" | "stable" | "baisse";
+
+function sensDe(force: number): Sens {
+  if (force > 0.05) return "hausse";
+  if (force < -0.05) return "baisse";
+  return "stable";
+}
+
+/** Couleurs partagees par la matrice, la diffusion et les familles. */
+const SENS_META: Record<Sens, { mot: string; point: string; pastille: string }> = {
+  hausse: {
+    mot: "En amélioration",
+    point: "bg-green-500",
+    pastille: "bg-green-500/10 text-green-700 dark:text-green-400",
+  },
+  stable: {
+    mot: "Stable ou mitigé",
+    point: "bg-amber-500",
+    pastille: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  },
+  baisse: {
+    mot: "En dégradation",
+    point: "bg-red-500",
+    pastille: "bg-red-500/10 text-red-700 dark:text-red-400",
+  },
+};
+
+/** Le signal d'un indicateur reste en anglais dans la donnee ; l'ecran lit ceci. */
+const SIGNAL_META: Record<"Positive" | "Neutral" | "Negative", { mot: string; point: string }> = {
+  Positive: { mot: "Favorable", point: "bg-green-500" },
+  Neutral: { mot: "Neutre", point: "bg-amber-500" },
+  Negative: { mot: "Défavorable", point: "bg-red-500" },
+};
+
+/* =========================================================================
+ * Onglet
+ * ========================================================================= */
+
 export function TrendsTab({ profile }: { profile: CountryProfile }) {
   const { country, regime, rating, metrics } = profile;
 
@@ -99,416 +182,527 @@ export function TrendsTab({ profile }: { profile: CountryProfile }) {
     STATIC_INDICATORS.reduce((sum, i) => sum + trendStrength(country.code, i.code, 3), 0) /
       Math.max(STATIC_INDICATORS.length, 1)
   );
+  const dynamique = DYNAMIQUE[regime.momentum];
+  const journal = buildSignalJournal(profile);
 
   return (
     <div className="space-y-6">
-      {/* ===== Bandeau : cinq indicateurs de synthese ===== */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <div className="card-surface p-4">
-          <p className="text-xs font-medium text-muted-foreground">Current Regime</p>
-          <p className="mt-1 text-xl font-bold text-foreground">{regime.regime}</p>
-          <p className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+      {/* ===== Bandeau : cinq chiffres de synthese ===== */}
+      <section className="card-surface grid grid-cols-2 gap-px overflow-hidden bg-border lg:grid-cols-5 [&>*]:bg-card">
+        {/* Le regime occupe toute la largeur au telephone : cinq cases sur deux
+            colonnes laisseraient sinon un trou gris en bas a droite. */}
+        <Chiffre label="Régime actuel" valeur={libelleRegime(regime.regime)} className="col-span-2 lg:col-span-1">
+          <p className="mt-1 text-xs text-muted-foreground">
             Depuis{" "}
-            {regime.validFrom.toLocaleDateString("fr-FR", { month: "short", year: "numeric" })}
+            {regime.validFrom.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
           </p>
-        </div>
+        </Chiffre>
 
-        <div className="card-surface p-4">
-          <p className="text-xs font-medium text-muted-foreground">Score de tendance</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
-            {trendScore}
-            <span className="text-sm font-medium text-muted-foreground">/100</span>
+        <Chiffre label="Score de tendance" valeur={String(trendScore)} suffixe="/100">
+          <ScoreBar value={trendScore} max={100} className="mt-1.5 h-1" />
+        </Chiffre>
+
+        <Chiffre label="Confiance du régime" valeur={pourcentFr(regime.confidence, 0)}>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {regime.confidence >= 75 ? "Élevée" : regime.confidence >= 55 ? "Correcte" : "Faible"}
           </p>
-          <ScoreBar value={trendScore} max={100} className="mt-2" />
-        </div>
+        </Chiffre>
 
-        <div className="card-surface flex items-center justify-between p-4">
-          <div>
-            <p className="text-xs font-medium text-muted-foreground">Confidence</p>
-            <p className="mt-1 text-base font-bold text-foreground">
-              {regime.confidence >= 75 ? "High" : regime.confidence >= 55 ? "Correcte" : "Faible"}
-            </p>
-          </div>
-          <ScoreGauge
-            value={regime.confidence}
-            max={100}
-            variant="donut"
-            size={64}
-            display={`${regime.confidence}%`}
-            ariaLabel={`Confiance ${regime.confidence}%`}
-          />
-        </div>
-
-        <div className="card-surface p-4">
-          <p className="text-xs font-medium text-muted-foreground">Breadth</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
-            {breadth.improvingPct}
-            <span className="text-sm font-medium text-muted-foreground">%</span>
-          </p>
+        <Chiffre label="Diffusion" valeur={pourcentFr(breadth.improvingPct, 0)}>
+          <p className="mt-0.5 text-xs text-muted-foreground">des séries en amélioration</p>
           <DiffusionHistogram values={breadth.histogram} />
-        </div>
+        </Chiffre>
 
-        <div className="card-surface p-4">
-          <p className="text-xs font-medium text-muted-foreground">Momentum</p>
-          <p
-            className={cn(
-              "mt-1 text-2xl font-bold tabular-nums",
-              momentum > 0.02
-                ? "text-emerald-600 dark:text-emerald-500"
-                : momentum < -0.02
-                  ? "text-red-600 dark:text-red-400"
-                  : "text-foreground"
-            )}
-          >
-            {momentum > 0 ? "+" : ""}
-            {momentum.toFixed(2)}
+        <Chiffre
+          label="Dynamique à 3 mois"
+          valeur={nombreFr(momentum, 2, true)}
+          ton={
+            momentum > 0.02
+              ? "text-green-700 dark:text-green-400"
+              : momentum < -0.02
+                ? "text-red-700 dark:text-red-400"
+                : undefined
+          }
+        >
+          {/* La dynamique du regime (module 4) n'est pas la moyenne ci-dessus :
+              on la nomme pour qu'on ne lise pas deux fois la meme chose. */}
+          <p className="mt-1 text-xs text-muted-foreground">
+            <Point couleur={dynamique?.point ?? "bg-muted-foreground"}>
+              Régime {(dynamique?.mot ?? regime.momentum).toLowerCase()}
+            </Point>
           </p>
-          <div className="mt-2">
-            <MomentumBadge momentum={regime.momentum} />
-          </div>
-        </div>
+        </Chiffre>
       </section>
 
       {/* ===== Matrice multi-horizons ===== */}
-      <SectionCard
-        title="Multi-Horizon Trend Matrix"
-        subtitle="Sens de la tendance par horizon, et force normalisée de -1 à +1"
+      <Bloc
+        titre="Matrice des tendances par horizon"
+        sousTitre="Sens de la tendance par horizon, et force normalisée de −1 à +1"
       >
         <TrendMatrix profile={profile} />
-        <KeyTakeaway tone={breadth.netDiffusion >= 0 ? "positive" : "caution"}>
+        {/* Note a plat en pied de bloc, comme les autres onglets : l'encadre
+            colore faisait une carte dans la carte. */}
+        <ARetenir>
           {breadth.improving} série{breadth.improving > 1 ? "s" : ""} sur {breadth.total} suivies
           s&apos;améliore{breadth.improving > 1 ? "nt" : ""} sur un mois. Les horizons courts et longs{" "}
           {breadth.netDiffusion >= 0 ? "concordent" : "divergent"}, ce qui{" "}
-          {breadth.netDiffusion >= 0 ? "conforte" : "fragilise"} le régime {regime.regime.toLowerCase()}.
-        </KeyTakeaway>
-      </SectionCard>
+          {breadth.netDiffusion >= 0 ? "conforte" : "fragilise"} le régime{" "}
+          {libelleRegime(regime.regime).toLowerCase()}.
+        </ARetenir>
+      </Bloc>
 
       {/* ===== Indicateurs avances / coincidents / retardes ===== */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {buildSignalPanels(profile).map((panel) => (
-          <SectionCard key={panel.title} title={panel.title} subtitle={panel.hint}>
-            {panel.rows.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-                      <th className="px-1.5 py-2 font-medium">Indicateur</th>
-                      <th className="w-16 px-1.5 py-2 text-right font-medium">Dernier</th>
-                      <th className="px-1.5 py-2 text-center font-medium">Tendance</th>
-                      <th className="px-1.5 py-2 text-center font-medium">Signal</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {panel.rows.map((row) => (
-                      <tr key={row.label} className="border-b border-border/50 last:border-0">
-                        <td className="px-1.5 py-2 text-xs font-medium text-foreground">
-                          {row.label}
-                        </td>
-                        <td className="px-1.5 py-2 text-right text-xs tabular-nums text-foreground">
+      <div className="space-y-2">
+        <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+          {buildSignalPanels(profile).map((panel) => (
+            <Bloc key={panel.title} titre={panel.title} sousTitre={panel.hint}>
+              {panel.rows.length > 0 ? (
+                <ul className="divide-y divide-border border-t border-border">
+                  {panel.rows.map((row) => {
+                    const signal = SIGNAL_META[row.signal];
+                    return (
+                      <li key={row.label} className="flex items-center gap-3 px-4 py-2">
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm text-foreground">{row.label}</span>
+                          <Point couleur={signal.point} className="text-xs text-muted-foreground">
+                            {signal.mot}
+                          </Point>
+                        </span>
+                        {row.spark.length > 1 && (
+                          <Sparkline data={row.spark} width={48} height={20} fill={false} />
+                        )}
+                        <span className="min-w-[4rem] shrink-0 whitespace-nowrap text-right text-sm font-medium tabular-nums text-foreground">
                           {row.latest}
-                        </td>
-                        <td className="px-1.5 py-2 text-center">
-                          {row.spark.length > 1 && (
-                            <Sparkline data={row.spark} width={48} height={18} fill={false} />
-                          )}
-                        </td>
-                        <td className="px-1.5 py-2 text-center">
-                          <SignalDot signal={row.signal} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                Aucun indicateur de cette famille au catalogue du module 2.
-              </p>
-            )}
-          </SectionCard>
-        ))}
-      </section>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="border-t border-border px-4 py-6 text-sm text-muted-foreground">
+                  Aucun indicateur de cette famille au catalogue du module 2.
+                </p>
+              )}
+            </Bloc>
+          ))}
+        </section>
+        <p className="px-1 text-xs text-muted-foreground">
+          Courbe : historique de la série. Signal : sens de la tendance sur trois mois, selon
+          qu&apos;une hausse de l&apos;indicateur est une bonne ou une mauvaise nouvelle.
+        </p>
+      </div>
 
       {/* ===== Composites de momentum ===== */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {buildComposites(profile).map((composite) => (
-          <SectionCard key={composite.label} title={composite.label} subtitle={`${composite.members} séries · variation sur 3 mois`}>
-            <p
-              className={cn(
-                "text-2xl font-bold tabular-nums",
-                composite.oriented > 0.02
-                  ? "text-emerald-600 dark:text-emerald-500"
-                  : composite.oriented < -0.02
-                    ? "text-red-600 dark:text-red-400"
-                    : "text-foreground"
-              )}
-            >
-              {composite.change > 0 ? "+" : ""}
-              {composite.change.toFixed(2)}
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              {composite.oriented > 0.02
-                ? "En amélioration"
-                : composite.oriented < -0.02
-                  ? "En dégradation"
-                  : "Stable"}
-            </p>
-            <Sparkline
-              data={composite.series}
-              width={220}
-              height={44}
-              color={composite.oriented >= 0 ? "#059669" : "#DC2626"}
-              className="mt-2 w-full"
-            />
-          </SectionCard>
-        ))}
-      </section>
+      <Bloc
+        titre="Dynamique par grand bloc"
+        sousTitre="Variation sur 3 mois de la série phare ; la couleur suit la moyenne de tout le bloc"
+      >
+        <div className="grid grid-cols-1 gap-px border-t border-border bg-border sm:grid-cols-3 [&>*]:bg-card">
+          {buildComposites(profile).map((composite) => {
+            const sens: Sens =
+              composite.oriented > 0.02 ? "hausse" : composite.oriented < -0.02 ? "baisse" : "stable";
+            return (
+              <div key={composite.label} className="px-4 py-3">
+                <p className="text-xs text-muted-foreground">{composite.label}</p>
+                <p
+                  className={cn(
+                    "mt-0.5 text-xl font-semibold tabular-nums",
+                    sens === "hausse"
+                      ? "text-green-700 dark:text-green-400"
+                      : sens === "baisse"
+                        ? "text-red-700 dark:text-red-400"
+                        : "text-foreground"
+                  )}
+                >
+                  {nombreFr(composite.change, 2, true)}
+                </p>
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                  <Point couleur={SENS_META[sens].point}>
+                    {sens === "stable" ? "Stable" : SENS_META[sens].mot}
+                  </Point>
+                  <span>· {composite.members} séries</span>
+                </p>
+                {composite.series.length > 1 && (
+                  <Sparkline
+                    data={composite.series}
+                    width={220}
+                    height={40}
+                    color={composite.oriented >= 0 ? "#16A34A" : "#DC2626"}
+                    className="mt-2 w-full"
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </Bloc>
 
       {/* ===== Diffusion, surprises, probabilites ===== */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <SectionCard title="Breadth & Diffusion">
-          <div className="flex items-center justify-center">
-            <ScoreGauge
-              value={breadth.improvingPct}
-              max={100}
-              variant="donut"
-              size={128}
-              display={`${breadth.improvingPct}%`}
-              caption="en amélioration"
-              ariaLabel={`${breadth.improvingPct}% des séries en amélioration`}
-            />
+      <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <Bloc titre="Diffusion" sousTitre={`Les ${breadth.total} séries suivies, sur un mois`}>
+          <div className="border-t border-border px-4 py-3">
+            <p className="text-sm text-muted-foreground">
+              <span className="text-xl font-semibold tabular-nums text-foreground">
+                {pourcentFr(breadth.improvingPct, 0)}
+              </span>{" "}
+              en amélioration
+            </p>
+            {/* Barre empilee : les trois parts se lisent d'un coup, la ou l'anneau
+                n'en montrait qu'une. */}
+            <div
+              className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-muted"
+              role="img"
+              aria-label={`${breadth.improving} en amélioration, ${breadth.stable} stables, ${breadth.deteriorating} en dégradation`}
+            >
+              <span className="h-full bg-green-500" style={{ width: `${(breadth.improving / breadth.total) * 100}%` }} />
+              <span className="h-full bg-amber-500" style={{ width: `${(breadth.stable / breadth.total) * 100}%` }} />
+              <span className="h-full bg-red-500" style={{ width: `${(breadth.deteriorating / breadth.total) * 100}%` }} />
+            </div>
           </div>
-          <ul className="mt-3 space-y-2 text-xs">
-            {[
-              { label: "Improving", count: breadth.improving, tone: "bg-emerald-500" },
-              { label: "Stable", count: breadth.stable, tone: "bg-slate-400" },
-              { label: "Deteriorating", count: breadth.deteriorating, tone: "bg-red-500" },
-            ].map((row) => (
-              <li key={row.label} className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-muted-foreground">
-                  <span className={cn("h-2.5 w-2.5 rounded-sm", row.tone)} />
-                  {row.label}
-                </span>
-                <span className="tabular-nums text-foreground">
-                  <span className="font-semibold">{row.count}</span>
-                  <span className="ml-1.5 text-muted-foreground">
-                    {Math.round((row.count / breadth.total) * 100)}%
+          <ul className="divide-y divide-border border-t border-border">
+            {(
+              [
+                { sens: "hausse", count: breadth.improving },
+                { sens: "stable", count: breadth.stable },
+                { sens: "baisse", count: breadth.deteriorating },
+              ] as { sens: Sens; count: number }[]
+            ).map((row) => (
+              <li key={row.sens} className="flex items-center justify-between gap-2 px-4 py-2 text-sm">
+                <Point couleur={SENS_META[row.sens].point} className="text-foreground">
+                  {row.sens === "stable" ? "Stable" : SENS_META[row.sens].mot}
+                </Point>
+                <span className="tabular-nums">
+                  <span className="font-semibold text-foreground">{row.count}</span>
+                  <span className="ml-1.5 text-xs text-muted-foreground">
+                    {pourcentFr(Math.round((row.count / breadth.total) * 100), 0)}
                   </span>
                 </span>
               </li>
             ))}
           </ul>
-        </SectionCard>
+        </Bloc>
 
-        <SectionCard title="Surprise Monitor" subtitle="Écart aux attentes de marché et de modèle">
-          <div className="grid grid-cols-1 gap-3">
-            {buildSurprises(profile).map((row) => (
-              <div
-                key={row.label}
-                className="flex items-baseline justify-between gap-3 border-b border-border/60 pb-2 last:border-0 last:pb-0"
-              >
-                <span className="text-xs text-muted-foreground">{row.label}</span>
-                <span className="flex items-baseline gap-2">
-                  <span
-                    className={cn(
-                      "text-lg font-bold tabular-nums",
-                      (row.polarity === "higherBetter" ? row.value > 0 : row.value < 0)
-                        ? "text-emerald-600 dark:text-emerald-500"
-                        : "text-red-600 dark:text-red-400"
-                    )}
-                  >
-                    {row.value > 0 ? "+" : ""}
-                    {row.value.toFixed(2)}
+        <Bloc titre="Surprises" sousTitre="Écart aux attentes de marché et de modèle">
+          <ul className="divide-y divide-border border-t border-border">
+            {buildSurprises(profile).map((row) => {
+              const favorable = row.polarity === "higherBetter" ? row.value > 0 : row.value < 0;
+              return (
+                <li key={row.label} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                  <span className="min-w-0 text-sm text-foreground">{row.label}</span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="text-xs text-muted-foreground">
+                      {favorable ? "Positive" : "Négative"}
+                    </span>
+                    <Variation valeur={row.value} polarite={row.polarity} />
                   </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {(row.polarity === "higherBetter" ? row.value > 0 : row.value < 0)
-                      ? "Positive"
-                      : "Négative"}
-                  </span>
-                </span>
-              </div>
-            ))}
-          </div>
-        </SectionCard>
+                </li>
+              );
+            })}
+          </ul>
+        </Bloc>
 
-        <SectionCard title="Regime Probabilities" subtitle="Horizon 6 à 12 mois">
-          <ul className="space-y-3">
+        <Bloc titre="Probabilités de régime" sousTitre="Horizon de 6 à 12 mois">
+          <ul className="space-y-3 border-t border-border px-4 py-3">
             {buildRegimeProbabilities(profile).map((row) => (
               <li key={row.label}>
                 <div className="mb-1 flex items-baseline justify-between">
-                  <span className="text-xs font-medium text-foreground">{row.label}</span>
-                  <span className="text-sm font-bold tabular-nums text-foreground">
-                    {row.probability}%
+                  <span className="text-sm text-foreground">{row.label}</span>
+                  <span className="text-sm font-semibold tabular-nums text-foreground">
+                    {pourcentFr(row.probability, 0)}
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                  <div
-                    className={cn("h-full rounded-full", row.tone)}
-                    style={{ width: `${row.probability}%` }}
-                  />
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div className={cn("h-full rounded-full", row.tone)} style={{ width: `${row.probability}%` }} />
                 </div>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-[11px] text-muted-foreground">
+          <p className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
             Dérivé du score de croissance ({regime.growthScore}/100) et du score de risque (
             {metrics.riskScore}/100) du module 4.
           </p>
-        </SectionCard>
+        </Bloc>
       </section>
 
       {/* ===== Journal des signaux ===== */}
-      <SectionCard title="Signal Journal & Inflection Points">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-                <th className="px-2 py-2 font-medium">Période</th>
-                <th className="px-2 py-2 font-medium">Signal</th>
-                <th className="px-2 py-2 font-medium">Catégorie</th>
-                <th className="px-2 py-2 font-medium">Impact</th>
-                <th className="px-2 py-2 font-medium">Détail</th>
-              </tr>
-            </thead>
-            <tbody>
-              {buildSignalJournal(profile).map((row) => (
-                <tr key={`${row.period}-${row.signal}`} className="border-b border-border/50 last:border-0">
-                  <td className="px-2 py-2.5 text-xs tabular-nums text-muted-foreground">
-                    {monthLabel(row.period)}
-                  </td>
-                  <td className="px-2 py-2.5">
-                    <span className="flex items-center gap-1.5">
-                      {row.impact > 0 ? (
-                        <ArrowUp className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-500" />
-                      ) : (
-                        <ArrowDown className="h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" />
-                      )}
-                      <span className="text-xs font-medium text-foreground">{row.signal}</span>
-                    </span>
-                  </td>
-                  <td className="px-2 py-2.5 text-xs text-muted-foreground">{libelleCategorie(row.category)}</td>
-                  <td className="px-2 py-2.5">
-                    <span
-                      className={cn(
-                        "text-xs font-semibold",
-                        row.favorable
-                          ? "text-emerald-600 dark:text-emerald-500"
-                          : "text-red-600 dark:text-red-400"
-                      )}
-                    >
-                      {row.favorable ? "Positive" : "Negative"}
-                    </span>
-                  </td>
-                  <td className="px-2 py-2.5 text-[11px] text-muted-foreground">{row.detail}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <Bloc
+        titre="Journal des signaux et points d'inflexion"
+        sousTitre="Dernier changement de sens de chaque série, du plus récent au plus ancien"
+      >
+        <div className={cn("hidden border-y border-border bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground", COLONNES_JOURNAL)}>
+          <span>Période</span>
+          <span>Signal</span>
+          <span>Catégorie</span>
+          <span>Impact</span>
+          <span className="text-right">Détail</span>
         </div>
-      </SectionCard>
+        {journal.length === 0 ? (
+          <p className="border-t border-border px-4 py-6 text-sm text-muted-foreground lg:border-t-0">
+            Aucune inflexion repérée sur les séries suivies.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border border-t border-border lg:border-t-0">
+            {journal.map((row) => {
+              // La fleche dit le sens du mouvement ; la couleur du point dit si
+              // c'est une bonne nouvelle. Une inflation qui remonte monte, mais
+              // n'est pas favorable : colorer la fleche les confondait.
+              const Fleche = row.impact > 0 ? ArrowUp : ArrowDown;
+              const impact = row.favorable
+                ? { mot: "Positif", point: "bg-green-500" }
+                : { mot: "Négatif", point: "bg-red-500" };
+              return (
+                <li key={`${row.period}-${row.signal}`} className="px-4 py-2.5">
+                  {/* Ecran large : une ligne de tableau */}
+                  <div className={cn("hidden text-sm", COLONNES_JOURNAL)}>
+                    <span className="text-xs tabular-nums text-muted-foreground">{monthLabel(row.period)}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <Fleche className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <span className="text-foreground">{row.signal}</span>
+                    </span>
+                    <span className="text-xs text-muted-foreground">{libelleCategorie(row.category)}</span>
+                    <Point couleur={impact.point} className="text-xs text-foreground">
+                      {impact.mot}
+                    </Point>
+                    <span className="text-right text-xs tabular-nums text-muted-foreground">{row.detail}</span>
+                  </div>
+
+                  {/* Telephone et tablette : deux lignes */}
+                  <div className="lg:hidden">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="flex min-w-0 items-start gap-1.5">
+                        <Fleche className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                        <span className="text-sm text-foreground">{row.signal}</span>
+                      </span>
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                        {monthLabel(row.period)}
+                      </span>
+                    </div>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-5 text-xs text-muted-foreground">
+                      <span>{libelleCategorie(row.category)}</span>
+                      <span aria-hidden="true">·</span>
+                      <Point couleur={impact.point}>Impact {impact.mot.toLowerCase()}</Point>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">{row.detail}</span>
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Bloc>
 
       {/* ===== Revisions ===== */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <SectionCard title="Écarts de révision des prévisions" subtitle="Depuis quatre semaines">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-                  <th className="px-1.5 py-2 font-medium">Indicateur</th>
-                  <th className="px-1.5 py-2 text-right font-medium">2026e</th>
-                  <th className="px-1.5 py-2 text-right font-medium">2027e</th>
-                </tr>
-              </thead>
-              <tbody>
-                {buildRevisionDeltas(profile).map((row) => (
-                  <tr key={row.label} className="border-b border-border/50 last:border-0">
-                    <td className="px-1.5 py-2 text-xs font-medium text-foreground">{row.label}</td>
-                    <td className="px-1.5 py-2 text-right">
-                      <DeltaBadge value={row.y1} unit={row.unit} polarity={row.polarity} decimals={2} />
-                    </td>
-                    <td className="px-1.5 py-2 text-right">
-                      <DeltaBadge value={row.y2} unit={row.unit} polarity={row.polarity} decimals={2} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <Bloc titre="Écarts de révision des prévisions" sousTitre="Depuis quatre semaines, en points">
+          <div className="grid grid-cols-[minmax(0,1fr)_4.25rem_4.25rem] items-center gap-3 border-y border-border bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground">
+            <span>Indicateur</span>
+            <span className="text-right">2026</span>
+            <span className="text-right">2027</span>
           </div>
-        </SectionCard>
-
-        <SectionCard title="Revision Heatmap" subtitle="Variation propre à chaque mois">
-          <Heatmap
-            columns={revisionColumns(profile)}
-            rows={buildRevisionMatrix(profile)}
-            scale="diverging"
-            polarity="higherBetter"
-            rowHeader="Série"
-            legend={[
-              { label: "Révision haussière", className: "bg-emerald-500/85" },
-              { label: "Inchangé", className: "bg-muted" },
-              { label: "Révision baissière", className: "bg-red-500/85" },
-            ]}
-          />
-        </SectionCard>
-
-        <SectionCard title="Top Forecast Changes" subtitle="Depuis quatre semaines">
-          <ul className="space-y-2.5">
-            {buildTopChanges(profile).map((row) => (
-              <li
-                key={row.label}
-                className="flex items-baseline justify-between gap-3 border-b border-border/60 pb-2 last:border-0 last:pb-0"
-              >
-                <span className="text-xs text-muted-foreground">{row.label}</span>
-                <DeltaBadge value={row.value} unit={row.unit} polarity={row.polarity} decimals={2} />
+          <ul className="divide-y divide-border">
+            {buildRevisionDeltas(profile).map((row) => (
+              <li key={row.label} className="grid grid-cols-[minmax(0,1fr)_4.25rem_4.25rem] items-center gap-3 px-4 py-2">
+                <span className="min-w-0 text-sm text-foreground">{row.label}</span>
+                <span className="text-right">
+                  <Variation valeur={row.y1} polarite={row.polarity} unite={row.unit} />
+                </span>
+                <span className="text-right">
+                  <Variation valeur={row.y2} polarite={row.polarity} unite={row.unit} />
+                </span>
               </li>
             ))}
           </ul>
-          <a
-            href={`/countries/${country.code}/forecasts`}
-            className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-          >
-            Voir la table de prévisions complète
-            <ArrowRight className="h-3.5 w-3.5" />
-          </a>
-        </SectionCard>
+        </Bloc>
+
+        <Bloc titre="Carte des révisions" sousTitre="Variation propre à chaque mois, de −1 à +1">
+          <div className="border-t border-border px-3 py-3">
+            {/* Trois colonnes de mois : la matrice tient sur un telephone, son
+                defilement horizontal interne ne se declenche pas a 375 px. */}
+            <Heatmap
+              columns={revisionColumns(profile)}
+              rows={buildRevisionMatrix(profile)}
+              scale="diverging"
+              polarity="higherBetter"
+              rowHeader="Série"
+              format={(v) => nombreFr(v, 2, true)}
+              legend={[
+                { label: "Révision haussière", className: "bg-emerald-500/85" },
+                { label: "Inchangé", className: "bg-muted" },
+                { label: "Révision baissière", className: "bg-red-500/85" },
+              ]}
+            />
+          </div>
+        </Bloc>
+
+        <Bloc titre="Principales révisions" sousTitre="Prévision 2026, depuis quatre semaines">
+          <ul className="divide-y divide-border border-t border-border">
+            {buildTopChanges(profile).map((row) => (
+              <li key={row.label} className="flex items-center justify-between gap-3 px-4 py-2">
+                <span className="min-w-0 text-sm text-foreground">{row.label}</span>
+                <Variation valeur={row.value} polarite={row.polarity} unite={row.unit} />
+              </li>
+            ))}
+          </ul>
+          <div className="border-t border-border px-4 py-2.5">
+            {/* Lien du routeur et non `<a href>` : sur GitHub Pages l'application
+                vit sous un prefixe que seul le routeur connait. */}
+            <Link
+              href={`/countries/${country.code}/forecasts`}
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+            >
+              Voir la table de prévisions complète
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+        </Bloc>
       </section>
 
       {/* ===== Ce qui a change ===== */}
-      <SectionCard
-        title="What Changed Since Last Update"
-        subtitle={`Sur un mois, à fin ${monthLabel(regime.period)}`}
+      <Bloc
+        titre="Ce qui a changé depuis la dernière mise à jour"
+        sousTitre={`Sur un mois, à fin ${monthLabel(regime.period)}`}
       >
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-px border-t border-border bg-border md:grid-cols-3 [&>*]:bg-card">
           {buildWhatChanged(profile).map((block) => (
-            <div key={block.title}>
-              <SubHeading className="mb-2">{block.title}</SubHeading>
-              <ul className="space-y-2">
-                {block.items.map((item) => (
-                  <li key={item.label} className="flex items-baseline justify-between gap-2 text-xs">
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <block.Icon className={cn("h-3.5 w-3.5 shrink-0", block.tone)} />
-                      <span className="truncate text-muted-foreground">{item.label}</span>
-                    </span>
-                    <span className="shrink-0 tabular-nums text-foreground">
-                      {item.from} → <span className="font-semibold">{item.to}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {block.items.length === 0 && (
-                <p className="text-xs text-muted-foreground">Aucun sur la période.</p>
+            <div key={block.title} className="px-4 py-3">
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                <block.Icon className={cn("h-3.5 w-3.5 shrink-0", block.tone)} aria-hidden="true" />
+                {block.title}
+              </h3>
+              {block.items.length > 0 ? (
+                <ul className="mt-2 space-y-1.5">
+                  {block.items.map((item) => (
+                    <li key={item.label} className="flex items-baseline justify-between gap-3 text-xs">
+                      <span className="min-w-0 truncate text-muted-foreground">{item.label}</span>
+                      <span className="shrink-0 tabular-nums text-foreground">
+                        {item.from} → <span className="font-semibold">{item.to}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-xs text-muted-foreground">Aucun sur la période.</p>
               )}
               {block.hidden > 0 && (
-                <p className="mt-2 text-[11px] text-muted-foreground">
+                <p className="mt-2 text-xs text-muted-foreground">
                   et {block.hidden} autre{block.hidden > 1 ? "s" : ""}
                 </p>
               )}
             </div>
           ))}
         </div>
-      </SectionCard>
+      </Bloc>
     </div>
+  );
+}
+
+/* =========================================================================
+ * Briques de mise en page
+ * ========================================================================= */
+
+/** Grille du journal (ecran large) : periode, signal, categorie, impact, detail. */
+const COLONNES_JOURNAL =
+  "lg:grid lg:grid-cols-[6rem_minmax(0,1fr)_9rem_6.5rem_minmax(0,11rem)] lg:items-center lg:gap-4";
+
+function Bloc({
+  titre,
+  sousTitre,
+  action,
+  children,
+  className,
+}: {
+  titre: string;
+  sousTitre?: string;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={cn("card-surface overflow-hidden", className)}>
+      <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-foreground">{titre}</h2>
+          {sousTitre && <p className="mt-0.5 text-xs text-muted-foreground">{sousTitre}</p>}
+        </div>
+        {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Chiffre({
+  label,
+  valeur,
+  suffixe,
+  ton,
+  className,
+  children,
+}: {
+  label: string;
+  valeur: string;
+  suffixe?: string;
+  ton?: string;
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={cn("px-4 py-3", className)}>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className={cn("mt-0.5 text-xl font-semibold tabular-nums text-foreground", ton)}>
+        {valeur}
+        {suffixe && <span className="ml-0.5 text-xs font-normal text-muted-foreground">{suffixe}</span>}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+/** Petit point de couleur suivi du mot : le statut se lit sans la couleur. */
+function Point({ couleur, className, children }: { couleur: string; className?: string; children: ReactNode }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1.5", className)}>
+      <span aria-hidden="true" className={cn("h-2 w-2 shrink-0 rounded-full", couleur)} />
+      {children}
+    </span>
+  );
+}
+
+/**
+ * Pastille de variation, verte si la nouvelle est bonne, rouge sinon. La
+ * polarite est explicite : une inflation revue en hausse est une mauvaise
+ * nouvelle, la pastille ne peut pas le deduire du seul signe.
+ */
+function Variation({
+  valeur,
+  polarite = "higherBetter",
+  unite,
+  decimales = 2,
+}: {
+  valeur: number;
+  polarite?: "higherBetter" | "lowerBetter";
+  /** « pp » est lu « pt » / « pts ». */
+  unite?: string;
+  decimales?: number;
+}) {
+  const nul = Math.abs(valeur) < 0.5 / 10 ** decimales;
+  const favorable = polarite === "higherBetter" ? valeur > 0 : valeur < 0;
+  const mot = unite === "pp" ? unitePoints(valeur) : unite;
+  return (
+    <span
+      className={cn(
+        "inline-block whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium tabular-nums",
+        nul
+          ? "bg-muted text-muted-foreground"
+          : favorable
+            ? "bg-green-500/10 text-green-700 dark:text-green-400"
+            : "bg-red-500/10 text-red-700 dark:text-red-400"
+      )}
+    >
+      {nul ? nombreFr(0, decimales) : nombreFr(valeur, decimales, true)}
+      {mot && ` ${mot}`}
+    </span>
   );
 }
 
@@ -534,10 +728,10 @@ function blockStrength(countryCode: string, codes: string[], lag: number): numbe
 }
 
 const HORIZONS: { label: string; hint: string; lag: number }[] = [
-  { label: "1M", hint: "Très court", lag: 1 },
-  { label: "3M", hint: "Court", lag: 3 },
-  { label: "6M", hint: "Moyen", lag: 6 },
-  { label: "12M", hint: "Long", lag: 11 },
+  { label: "1 mois", hint: "très court", lag: 1 },
+  { label: "3 mois", hint: "court", lag: 3 },
+  { label: "6 mois", hint: "moyen", lag: 6 },
+  { label: "12 mois", hint: "long", lag: 11 },
 ];
 
 /**
@@ -559,95 +753,118 @@ function rowStrength(countryCode: string, codes: string[]): number | null {
   return round2(values.reduce((sum, v) => sum + v, 0) / values.length);
 }
 
+/** Grille de la matrice (ecran large) : bloc, quatre horizons, force. */
+const COLONNES_MATRICE =
+  "lg:grid lg:grid-cols-[minmax(0,1fr)_repeat(4,5.5rem)_minmax(9rem,13rem)] lg:items-center lg:gap-4";
+
+/**
+ * Au telephone, chaque bloc tient sur deux lignes : le nom et la force, puis
+ * les quatre horizons. Le tableau d'origine debordait de l'ecran.
+ */
 function TrendMatrix({ profile }: { profile: CountryProfile }) {
+  const code = profile.country.code;
   return (
     <>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <th className="px-2 py-2 font-medium">Bloc</th>
-              {HORIZONS.map((h) => (
-                <th key={h.label} className="px-2 py-2 text-center font-medium">
-                  {h.label}
-                  <span className="ml-1 font-normal normal-case">({h.hint})</span>
-                </th>
-              ))}
-              <th className="px-2 py-2 font-medium">Force de la tendance</th>
-            </tr>
-          </thead>
-          <tbody>
-            {TREND_BLOCKS.map((block) => (
-              <tr key={block.label} className="border-b border-border/50 last:border-0">
-                <td className="px-2 py-2.5 text-xs font-medium text-foreground">
-                  {block.label}
-                  <span className="ml-1.5 font-normal text-muted-foreground">
-                    ({block.codes.length})
-                  </span>
-                </td>
-                {HORIZONS.map((h) => (
-                  <td key={h.label} className="px-2 py-2.5 text-center">
-                    <TrendArrow value={blockStrength(profile.country.code, block.codes, h.lag)} />
-                  </td>
-                ))}
-                <td className="px-2 py-2.5">
-                  <StrengthBar value={rowStrength(profile.country.code, block.codes)} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className={cn("hidden border-y border-border bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground", COLONNES_MATRICE)}>
+        <span>Bloc</span>
+        {HORIZONS.map((h) => (
+          <span key={h.label} className="text-center leading-tight">
+            {h.label}
+            <span className="block font-normal">{h.hint}</span>
+          </span>
+        ))}
+        <span>Force de la tendance</span>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <ul className="divide-y divide-border border-t border-border lg:border-t-0">
+        {TREND_BLOCKS.map((block) => {
+          const force = rowStrength(code, block.codes);
+          const nom = (
+            <span className="min-w-0 text-sm font-medium text-foreground">
+              {block.label}
+              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                {block.codes.length} série{block.codes.length > 1 ? "s" : ""}
+              </span>
+            </span>
+          );
+          return (
+            <li key={block.label} className="px-4 py-2.5">
+              {/* Ecran large : une ligne de tableau */}
+              <div className={cn("hidden", COLONNES_MATRICE)}>
+                {nom}
+                {HORIZONS.map((h) => (
+                  <span key={h.label} className="flex justify-center">
+                    <TrendArrow value={blockStrength(code, block.codes, h.lag)} horizon={h.label} />
+                  </span>
+                ))}
+                <StrengthBar value={force} />
+              </div>
+
+              {/* Telephone et tablette : deux lignes */}
+              <div className="lg:hidden">
+                <div className="flex items-center justify-between gap-3">
+                  {nom}
+                  <span className="w-36 shrink-0">
+                    <StrengthBar value={force} />
+                  </span>
+                </div>
+                <div className="mt-1.5 grid grid-cols-4 gap-2">
+                  {HORIZONS.map((h) => (
+                    <span key={h.label} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <TrendArrow value={blockStrength(code, block.codes, h.lag)} horizon={h.label} />
+                      {h.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border px-4 py-3">
         <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          {[
-            { label: "Improving", tone: "bg-emerald-500" },
-            { label: "Stable / Mixed", tone: "bg-amber-500" },
-            { label: "Deteriorating", tone: "bg-red-500" },
-            { label: "Données insuffisantes", tone: "bg-slate-300 dark:bg-slate-600" },
-          ].map((item) => (
-            <li key={item.label} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              <span className={cn("h-2.5 w-2.5 rounded-full", item.tone)} />
-              {item.label}
+          {(["hausse", "stable", "baisse"] as Sens[]).map((sens) => (
+            <li key={sens} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className={cn("h-2 w-2 rounded-full", SENS_META[sens].point)} aria-hidden="true" />
+              {SENS_META[sens].mot}
             </li>
           ))}
+          <li className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="h-2 w-2 rounded-full bg-muted-foreground/40" aria-hidden="true" />
+            Données insuffisantes
+          </li>
         </ul>
-        <p className="text-[11px] text-muted-foreground">
-          -1 (dégradation marquée) · 0 (neutre) · +1 (amélioration marquée)
+        <p className="text-xs text-muted-foreground">
+          −1 : dégradation marquée · 0 : neutre · +1 : amélioration marquée
         </p>
       </div>
     </>
   );
 }
 
-function TrendArrow({ value }: { value: number | null }) {
+function TrendArrow({ value, horizon }: { value: number | null; horizon: string }) {
   if (value === null) {
     return (
       <span
-        className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-muted text-muted-foreground"
-        title="Donnée insuffisante"
+        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+        title={`${horizon} : données insuffisantes`}
       >
-        <Minus className="h-3 w-3" />
+        <Minus className="h-3 w-3" aria-hidden="true" />
+        <span className="sr-only">{horizon} : données insuffisantes</span>
       </span>
     );
   }
-  const improving = value > 0.05;
-  const deteriorating = value < -0.05;
-  const Icon = improving ? ArrowUp : deteriorating ? ArrowDown : Minus;
+  const sens = sensDe(value);
+  const Icon = sens === "hausse" ? ArrowUp : sens === "baisse" ? ArrowDown : Minus;
+  const texte = `${horizon} : ${SENS_META[sens].mot.toLowerCase()} (${nombreFr(value, 2, true)})`;
   return (
     <span
-      className={cn(
-        "inline-flex h-5 w-5 items-center justify-center rounded-full",
-        improving
-          ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-400"
-          : deteriorating
-            ? "bg-red-500/20 text-red-700 dark:text-red-400"
-            : "bg-amber-500/20 text-amber-700 dark:text-amber-500"
-      )}
-      title={value.toFixed(2)}
+      className={cn("inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full", SENS_META[sens].pastille)}
+      title={texte}
     >
-      <Icon className="h-3 w-3" />
+      <Icon className="h-3 w-3" aria-hidden="true" />
+      <span className="sr-only">{texte}</span>
     </span>
   );
 }
@@ -655,23 +872,20 @@ function TrendArrow({ value }: { value: number | null }) {
 /** Barre centree sur zero : la moitie gauche est negative, la droite positive. */
 function StrengthBar({ value }: { value: number | null }) {
   if (value === null) {
-    return <span className="text-[11px] text-muted-foreground">—</span>;
+    return <span className="text-xs text-muted-foreground">—</span>;
   }
   const width = Math.min(Math.abs(value), 1) * 50;
   return (
     <span className="flex items-center gap-2">
-      <span className="relative h-1.5 w-full min-w-[80px] overflow-hidden rounded-full bg-muted">
+      <span className="relative h-1.5 w-full min-w-[64px] overflow-hidden rounded-full bg-muted">
         <span className="absolute inset-y-0 left-1/2 w-px bg-border" />
         <span
-          className={cn(
-            "absolute inset-y-0 rounded-full",
-            value >= 0 ? "left-1/2 bg-emerald-500" : "bg-red-500"
-          )}
+          className={cn("absolute inset-y-0 rounded-full", value >= 0 ? "left-1/2 bg-green-500" : "bg-red-500")}
           style={value >= 0 ? { width: `${width}%` } : { width: `${width}%`, right: "50%" }}
         />
       </span>
-      <span className="w-10 shrink-0 text-right text-[11px] font-semibold tabular-nums text-foreground">
-        {value.toFixed(2)}
+      <span className="w-10 shrink-0 text-right text-xs font-semibold tabular-nums text-foreground">
+        {nombreFr(value, 2, true)}
       </span>
     </span>
   );
@@ -680,21 +894,6 @@ function StrengthBar({ value }: { value: number | null }) {
 /* =========================================================================
  * Sous-composants
  * ========================================================================= */
-
-function SignalDot({ signal }: { signal: "Positive" | "Neutral" | "Negative" }) {
-  const tone = {
-    Positive: "bg-emerald-500",
-    Neutral: "bg-amber-500",
-    Negative: "bg-red-500",
-  }[signal];
-  return (
-    <span
-      className={cn("inline-block h-2.5 w-2.5 rounded-full", tone)}
-      title={signal}
-      aria-label={signal}
-    />
-  );
-}
 
 /**
  * Histogramme de diffusion, normalise sur sa propre amplitude.
@@ -708,13 +907,13 @@ function DiffusionHistogram({ values }: { values: number[] }) {
   const span = max - min || 1;
 
   return (
-    <div className="mt-2 flex h-7 items-end gap-0.5" aria-hidden="true">
+    <div className="mt-2 flex h-6 items-end gap-0.5" aria-hidden="true">
       {values.map((value, i) => (
         <div
           key={i}
-          className={value >= 0 ? "flex-1 rounded-t-sm bg-emerald-500/70" : "flex-1 rounded-t-sm bg-red-500/70"}
+          className={value >= 0 ? "flex-1 rounded-t-sm bg-green-500/70" : "flex-1 rounded-t-sm bg-red-500/70"}
           style={{ height: `${15 + ((value - min) / span) * 85}%` }}
-          title={`Diffusion nette : ${(value * 100).toFixed(0)} pts`}
+          title={`Diffusion nette : ${nombreFr(value * 100, 0, true)} pts`}
         />
       ))}
     </div>
@@ -779,7 +978,7 @@ function buildSignalPanels(profile: CountryProfile) {
     const strength = trendStrength(code, indicatorCode, 3);
     return {
       label: indicator?.shortName ?? indicatorCode,
-      latest: latest ? `${latest.value.toFixed(1)}${indicator?.unit ?? ""}` : "—",
+      latest: latest ? avecUnite(latest.value, indicator?.unit ?? "") : "—",
       spark: history.map((o) => o.value),
       signal: (strength > 0.05 ? "Positive" : strength < -0.05 ? "Negative" : "Neutral") as
         | "Positive"
@@ -790,17 +989,17 @@ function buildSignalPanels(profile: CountryProfile) {
 
   return [
     {
-      title: "Leading Indicators",
+      title: "Indicateurs avancés",
       hint: "Anticipent les retournements",
       rows: indicatorsByFamily("leading").map((i) => row(i.code)),
     },
     {
-      title: "Coincident Indicators",
+      title: "Indicateurs coïncidents",
       hint: "Décrivent l'état courant",
       rows: indicatorsByFamily("coincident").map((i) => row(i.code)),
     },
     {
-      title: "Lagging Indicators",
+      title: "Indicateurs retardés",
       hint: "Confirment la tendance",
       rows: indicatorsByFamily("lagging").map((i) => row(i.code)),
     },
@@ -812,8 +1011,8 @@ function buildComposites(profile: CountryProfile) {
   // Chaque composite agrege un bloc entier, pas une serie isolee.
   const definitions: { label: string; block: Parameters<typeof indicatorsByBlock>[0] }[] = [
     { label: "Dynamique de croissance", block: "Growth" },
-    { label: "Inflation Momentum", block: "Inflation" },
-    { label: "Financial Momentum", block: "Financial Conditions" },
+    { label: "Dynamique de l'inflation", block: "Inflation" },
+    { label: "Dynamique financière", block: "Financial Conditions" },
   ];
 
   return definitions.map((d) => {
@@ -839,8 +1038,8 @@ function buildSurprises(profile: CountryProfile) {
   const j = (key: string, amp: number) => round2((hash01(`${code}:surprise:${key}`) - 0.5) * amp);
   return [
     { label: "Surprise de croissance", value: j("growth", 1.2), polarity: "higherBetter" as const },
-    { label: "Inflation Surprise", value: j("inflation", 1.0), polarity: "lowerBetter" as const },
-    { label: "Fiscal Surprise", value: j("fiscal", 0.8), polarity: "higherBetter" as const },
+    { label: "Surprise d'inflation", value: j("inflation", 1.0), polarity: "lowerBetter" as const },
+    { label: "Surprise budgétaire", value: j("fiscal", 0.8), polarity: "higherBetter" as const },
   ];
 }
 
@@ -857,8 +1056,8 @@ function buildRegimeProbabilities(profile: CountryProfile) {
   const slowdown = Math.max(0, 100 - expansion - contraction);
 
   return [
-    { label: "Expansion", probability: expansion, tone: "bg-emerald-500" },
-    { label: "Slowdown", probability: slowdown, tone: "bg-amber-500" },
+    { label: "Expansion", probability: expansion, tone: "bg-green-500" },
+    { label: "Ralentissement", probability: slowdown, tone: "bg-amber-500" },
     { label: "Contraction", probability: contraction, tone: "bg-red-500" },
   ];
 }
@@ -889,7 +1088,7 @@ function buildSignalJournal(profile: CountryProfile) {
           category: indicator.category,
           impact: round2(d1),
           favorable,
-          detail: `${history[i - 1].value.toFixed(1)}${indicator.unit} → ${history[i].value.toFixed(1)}${indicator.unit}`,
+          detail: `${avecUnite(history[i - 1].value, indicator.unit)} → ${avecUnite(history[i].value, indicator.unit)}`,
         });
         break;
       }
@@ -916,18 +1115,6 @@ const HEADLINE_FORECASTS: {
   { code: "current_account", label: "Compte courant", unit: "pp", polarity: "higherBetter" },
   { code: "policy_rate", label: "Taux directeur", unit: "pp", polarity: "lowerBetter" },
 ];
-
-const MONTHS_FR = [
-  "janv.", "févr.", "mars", "avr.", "mai", "juin",
-  "juil.", "août", "sept.", "oct.", "nov.", "déc.",
-];
-
-/** « 2026-07 » devient « juil. 26 » : la planche date ses colonnes. */
-function monthLabel(period: string): string {
-  const [year, month] = period.split("-");
-  const index = Number(month) - 1;
-  return `${MONTHS_FR[index] ?? month} ${year.slice(2)}`;
-}
 
 /** Les trois derniers millesimes, du plus ancien au plus recent. */
 function revisionColumns(profile: CountryProfile): string[] {
@@ -986,8 +1173,8 @@ function buildWhatChanged(profile: CountryProfile) {
     return {
       indicator,
       label: indicator.name,
-      from: prior ? `${prior.value.toFixed(1)}${indicator.unit}` : "—",
-      to: latest ? `${latest.value.toFixed(1)}${indicator.unit}` : "—",
+      from: prior ? avecUnite(prior.value, indicator.unit) : "—",
+      to: latest ? avecUnite(latest.value, indicator.unit) : "—",
       latest: latest?.value ?? null,
       prior: prior?.value ?? null,
       strength,
@@ -1013,21 +1200,21 @@ function buildWhatChanged(profile: CountryProfile) {
 
   return [
     {
-      title: "Key Upgrades",
+      title: "Principales améliorations",
       Icon: ArrowUp,
-      tone: "text-emerald-600 dark:text-emerald-500",
+      tone: "text-green-600 dark:text-green-500",
       items: shownUpgrades,
       hidden: Math.max(0, upgrades.length - WHAT_CHANGED_LIMIT),
     },
     {
-      title: "Key Downgrades",
+      title: "Principales dégradations",
       Icon: ArrowDown,
       tone: "text-red-600 dark:text-red-400",
       items: shownDowngrades,
       hidden: Math.max(0, downgrades.length - WHAT_CHANGED_LIMIT),
     },
     {
-      title: "New Signals",
+      title: "Nouveaux signaux",
       Icon: Zap,
       tone: "text-blue-600 dark:text-blue-400",
       items: signals.slice(0, WHAT_CHANGED_LIMIT),
@@ -1061,8 +1248,8 @@ function buildNewSignals(
     // fois : le signal va a ce que les deux autres n'ont pas dit.
     if (alreadyShown.has(m.indicator.code)) continue;
     const unit = m.indicator.unit;
-    const from = `${m.prior.toFixed(1)}${unit}`;
-    const to = `${m.latest.toFixed(1)}${unit}`;
+    const from = avecUnite(m.prior, unit);
+    const to = avecUnite(m.latest, unit);
 
     // Seuil d'expansion des enquetes de conjoncture.
     const threshold = SIGNAL_THRESHOLDS[m.indicator.code];
