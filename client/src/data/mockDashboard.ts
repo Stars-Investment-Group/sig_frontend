@@ -890,10 +890,10 @@ export const cocoaMetrics: SectorMetric[] = [
 
 export const waemuPeers: PeerRow[] = [
   { country: "Côte d'Ivoire", code: "CIV", growth: 6.4, inflation: 2.3, fiscal: -3.1 },
-  { country: "Benin", code: "SEN", growth: 5.2, inflation: 2.9, fiscal: -2.2 },
-  { country: "Togo", code: "SEN", growth: 4.8, inflation: 2.7, fiscal: -2.4 },
+  { country: "Benin", code: "BEN", growth: 5.2, inflation: 2.9, fiscal: -2.2 },
+  { country: "Togo", code: "TGO", growth: 4.8, inflation: 2.7, fiscal: -2.4 },
   { country: "Senegal", code: "SEN", growth: 4.5, inflation: 4.1, fiscal: -1.8 },
-  { country: "Niger", code: "SEN", growth: 4.2, inflation: 3.3, fiscal: -3.0 },
+  { country: "Niger", code: "NER", growth: 4.2, inflation: 3.3, fiscal: -3.0 },
 ];
 
 /* ================= Module 7: Qualité des données ================= */
