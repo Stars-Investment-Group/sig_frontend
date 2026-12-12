@@ -24,7 +24,6 @@ import {
   Lock,
   X,
 } from "lucide-react";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { GlobalSearch } from "@/components/layout/GlobalSearch";
@@ -42,23 +41,58 @@ import { usePageAccessAttr } from "@/auth/Gate";
 const SIDEBAR_EXPANDED = "w-[240px]";
 const SIDEBAR_COLLAPSED = "w-[64px]";
 
-/** Liens directs de premier niveau (hors groupe Overview en accordéon) */
-const topLevelLinks = [
-  { name: "Indicators", href: "/indicators", icon: Activity },
-  { name: "Markets", href: "/markets", icon: LineChart },
-  { name: "Themes", href: "/themes", icon: Layers },
-  { name: "Policy Tracker", href: "/policy", icon: Landmark },
-  { name: "Calendar", href: "/calendar", icon: Calendar },
-  { name: "Alerts", href: "/alerts", icon: Bell },
-  { name: "Watchlist", href: "/watchlist", icon: Star },
-  { name: "Reports", href: "/reports", icon: FileText },
-  { name: "Data Explorer", href: "/data", icon: Database },
-  { name: "Screener", href: "/screener", icon: SlidersHorizontal },
-  { name: "Settings", href: "/settings", icon: Settings },
+/** Mémorise le choix replié / déplié d'une visite à l'autre. */
+const CLE_REPLIEE = "sig-sidebar-repliee";
+
+interface LienNav {
+  name: string;
+  href: string;
+  icon: typeof Home;
+}
+
+/**
+ * Les liens qui suivent le groupe « Vue d'ensemble », dans l'ordre exact de
+ * `SIG Tracker Menu Bar.pdf` (items 2 à 11 ; Thèmes, module 11, se place
+ * entre Marchés et Tracker de politique depuis 2026-10-01).
+ *
+ * Refonte du 2026-12-12 : onze liens à la suite obligeaient à tout lire pour
+ * en trouver un. Ils sont rangés en trois sections titrées ; l'ordre ne bouge
+ * pas, seules des étiquettes s'intercalent. Paramètres, dernier du document,
+ * passe au pied de la barre juste avant « Replier » : il reste le dernier.
+ * Les titres sont des clés de NAV_I18N, en anglais comme les noms.
+ */
+const SECTIONS: { titre: string; liens: LienNav[] }[] = [
+  {
+    titre: "Analysis",
+    liens: [
+      { name: "Indicators", href: "/indicators", icon: Activity },
+      { name: "Markets", href: "/markets", icon: LineChart },
+      { name: "Themes", href: "/themes", icon: Layers },
+      { name: "Policy Tracker", href: "/policy", icon: Landmark },
+      { name: "Calendar", href: "/calendar", icon: Calendar },
+    ],
+  },
+  {
+    titre: "My tracking",
+    liens: [
+      { name: "Alerts", href: "/alerts", icon: Bell },
+      { name: "Watchlist", href: "/watchlist", icon: Star },
+      { name: "Reports", href: "/reports", icon: FileText },
+    ],
+  },
+  {
+    titre: "Tools",
+    liens: [
+      { name: "Data Explorer", href: "/data", icon: Database },
+      { name: "Screener", href: "/screener", icon: SlidersHorizontal },
+    ],
+  },
 ];
 
+const LIEN_PARAMETRES: LienNav = { name: "Settings", href: "/settings", icon: Settings };
+
 /** Groupe parent Overview (2e niveau imbriqué) */
-const overviewParent = {
+const overviewParent: { name: string; href: string; icon: typeof Home; children: LienNav[] } = {
   name: "Overview",
   href: "/",
   icon: Home,
@@ -81,17 +115,21 @@ const NAV_I18N: Record<string, Record<string, string>> = {
     Indicators: "Indicateurs",
     Markets: "Marchés",
     Themes: "Thèmes",
-    "Policy Tracker": "Tracker de Politique",
+    "Policy Tracker": "Tracker de politique",
     Calendar: "Calendrier",
     Alerts: "Alertes",
     Watchlist: "Liste de suivi",
     Reports: "Rapports",
-    "Data Explorer": "Explorateur de Données",
+    "Data Explorer": "Explorateur de données",
     Screener: "Screener",
     Settings: "Paramètres",
     Help: "Aide",
     Feedback: "Commentaires",
     Collapse: "Replier",
+    Expand: "Déplier",
+    Analysis: "Analyses",
+    "My tracking": "Mon suivi",
+    Tools: "Outils",
   },
   en: {},
   es: {
@@ -112,6 +150,10 @@ const NAV_I18N: Record<string, Record<string, string>> = {
     Help: "Ayuda",
     Feedback: "Comentarios",
     Collapse: "Plegar",
+    Expand: "Desplegar",
+    Analysis: "Análisis",
+    "My tracking": "Mi seguimiento",
+    Tools: "Herramientas",
   },
   pt: {
     Overview: "Resumo",
@@ -131,6 +173,10 @@ const NAV_I18N: Record<string, Record<string, string>> = {
     Help: "Ajuda",
     Feedback: "Comentários",
     Collapse: "Recolher",
+    Expand: "Expandir",
+    Analysis: "Análises",
+    "My tracking": "O meu acompanhamento",
+    Tools: "Ferramentas",
   },
   ar: {
     Overview: "نظرة عامة",
@@ -150,6 +196,10 @@ const NAV_I18N: Record<string, Record<string, string>> = {
     Help: "مساعدة",
     Feedback: "ملاحظات",
     Collapse: "طيّ",
+    Expand: "توسيع",
+    Analysis: "التحليلات",
+    "My tracking": "متابعتي",
+    Tools: "الأدوات",
   },
 };
 
@@ -181,6 +231,28 @@ function Marque({ quoi }: { quoi: "compte" | "pro" | null }) {
       aria-label="Réservé aux titulaires d'un compte"
     />
   );
+}
+
+/**
+ * Vrai sous 1024 px, là où la barre devient un tiroir (`lg:translate-x-0`).
+ *
+ * L'ancien test reprenait `useIsMobile`, dont le seuil est 768 px : entre 768
+ * et 1023 px la barre était cachée, mais le bouton du menu la « repliait »
+ * au lieu d'ouvrir le tiroir — sur tablette, le menu était inaccessible.
+ */
+function useModeTiroir() {
+  const requete = "(max-width: 1023px)";
+  const [tiroir, setTiroir] = useState(
+    () => typeof window !== "undefined" && window.matchMedia(requete).matches
+  );
+  useEffect(() => {
+    const mql = window.matchMedia(requete);
+    const maj = () => setTiroir(mql.matches);
+    maj();
+    mql.addEventListener("change", maj);
+    return () => mql.removeEventListener("change", maj);
+  }, []);
+  return tiroir;
 }
 
 export default function AppLayout({
@@ -248,8 +320,25 @@ export default function AppLayout({
   const accesAttr = usePageAccessAttr();
   // La cloche compte les non-lues du centre d'alertes, pas un nombre fixe.
   const unreadAlerts = useAlerts().filter((a) => !a.read).length;
-  const isMobile = useIsMobile();
-  const [collapsed, setCollapsed] = useState(false); // desktop : 240px ↔ 64px
+  const modeTiroir = useModeTiroir();
+  // Desktop : 240 px ↔ 64 px, retenu d'une visite à l'autre.
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(CLE_REPLIEE) === "1";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(CLE_REPLIEE, collapsed ? "1" : "0");
+    } catch {
+      // stockage refusé (navigation privée) : le choix vaut pour la visite
+    }
+  }, [collapsed]);
+  // Le tiroir est toujours déplié : un choix « replié » fait sur grand écran
+  // ne doit pas donner un tiroir de 64 px quand la fenêtre rétrécit.
+  const replie = collapsed && !modeTiroir;
   const [mobileOpen, setMobileOpen] = useState(false); // mobile : drawer
 
   // Le tiroir se referme dès qu'on change de page : il restait ouvert par-dessus
@@ -272,14 +361,40 @@ export default function AppLayout({
 
   /** Bascule la sidebar selon le contexte (desktop = réduire, mobile = drawer) */
   const toggleSidebar = () => {
-    if (isMobile) {
+    if (modeTiroir) {
       setMobileOpen((o) => !o);
     } else {
       setCollapsed((c) => !c);
     }
   };
 
-  const sidebarWidth = collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_EXPANDED;
+  /**
+   * Un lien de la barre. Replié, il ne garde que l'icône, avec son nom en
+   * bulle et pour les lecteurs d'écran — en français : la bulle affichait
+   * le nom anglais (« Policy Tracker »).
+   */
+  const lienNav = (item: LienNav, sousNiveau = false) => {
+    const active = isActive(item.href);
+    const Icon = item.icon;
+    return (
+      <Link key={item.href} href={item.href} onClick={interception(item.href)}>
+        <span
+          className={cn(
+            "nav-link",
+            active && "active",
+            replie ? "justify-center px-0" : sousNiveau ? "justify-start px-2" : "justify-start px-3"
+          )}
+          title={replie ? trNav(item.name) : undefined}
+          aria-current={active ? "page" : undefined}
+        >
+          <Icon className="h-4 w-4 flex-shrink-0" />
+          <span className={replie ? "sr-only" : "flex-1"}>{trNav(item.name)}</span>
+          {!replie && <Marque quoi={marqueur(item.href)} />}
+        </span>
+      </Link>
+    );
+  };
+  const enfantActif = overviewParent.children.some((c) => isActive(c.href));
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -289,7 +404,7 @@ export default function AppLayout({
       <aside
         className={cn(
           "fixed inset-y-0 left-0 z-50 flex flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-[width,transform] duration-300 print:hidden",
-          collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_EXPANDED,
+          replie ? SIDEBAR_COLLAPSED : SIDEBAR_EXPANDED,
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
       >
@@ -298,15 +413,15 @@ export default function AppLayout({
           <div
             className={cn(
               "flex min-h-16 flex-1 items-center gap-2.5 px-5",
-              collapsed && "justify-center px-0"
+              replie && "justify-center px-0"
             )}
           >
             <Globe className="h-6 w-6 shrink-0 text-sidebar-primary" />
-            <span className={cn("flex items-baseline gap-1.5", collapsed && "hidden")}>
+            <span className={cn("flex items-baseline gap-1.5", replie && "hidden")}>
               <span className="font-serif text-2xl font-bold leading-none text-sidebar-foreground">
                 SIG
               </span>
-              <span className="text-[9px] font-semibold uppercase leading-[1.15] tracking-wide text-sidebar-muted">
+              <span className="whitespace-nowrap text-[10px] font-semibold uppercase leading-[1.15] tracking-wide text-sidebar-muted">
                 Global
                 <br />
                 Macro Tracker
@@ -324,15 +439,19 @@ export default function AppLayout({
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-5">
+        <nav className="flex-1 overflow-y-auto px-3 py-3">
           {/* ===== Groupe parent OVERVIEW (accordéon / nested menu) ===== */}
-          {!collapsed ? (
-            <div className="mb-3">
+          {!replie ? (
+            <div>
+              {/* Le parent n'est pas une page : il ne se surligne pas, sauf
+                  replié sur une de ses pages — sinon plus rien ne dirait où
+                  l'on est. Surligner parent et enfant à la fois mettait deux
+                  lignes en avant sur l'accueil. */}
               <button
                 onClick={() => setOverviewOpen((o) => !o)}
                 className={cn(
                   "nav-link w-full justify-start px-3",
-                  isActive("/") && "active"
+                  !overviewOpen && enfantActif && "active"
                 )}
                 aria-expanded={overviewOpen}
               >
@@ -348,87 +467,55 @@ export default function AppLayout({
               {/* Sous-items imbriqués */}
               {overviewOpen && (
                 <div className="mt-1 space-y-1 border-l border-sidebar-border pl-3">
-                  {overviewParent.children.map((child) => {
-                    const active = isActive(child.href);
-                    return (
-                      <Link key={child.name} href={child.href} onClick={interception(child.href)}>
-                        <span
-                          className={cn("nav-link justify-start px-2", active && "active")}
-                          aria-current={active ? "page" : undefined}
-                        >
-                          <child.icon className="h-4 w-4 flex-shrink-0" />
-                          <span className="flex-1">{trNav(child.name)}</span>
-                          <Marque quoi={marqueur(child.href)} />
-                        </span>
-                      </Link>
-                    );
-                  })}
+                  {overviewParent.children.map((child) => lienNav(child, true))}
                 </div>
               )}
             </div>
           ) : (
-            /* Version repliée : le groupe Overview montre juste son icône Home */
-            <Link href="/">
-              <span
-                className={cn(
-                  "nav-link justify-center px-0",
-                  isActive("/") && "active"
-                )}
-                title="Overview"
-              >
-                <Home className="h-4 w-4 flex-shrink-0" />
-              </span>
-            </Link>
+            /* Repliée : les quatre pages du groupe restent, en icônes. Avant,
+               seule la maison restait, et Régions, Pays, Régimes devenaient
+               introuvables. */
+            <div className="space-y-1">{overviewParent.children.map((child) => lienNav(child))}</div>
           )}
 
-          {/* ===== Liens directs de premier niveau ===== */}
-          <div className="space-y-1">
-            {topLevelLinks.map((item) => {
-              const Icon = item.icon;
-              const active = isActive(item.href);
-              return (
-                <Link key={item.name} href={item.href} onClick={interception(item.href)}>
-                  <span
-                    className={cn(
-                      "nav-link",
-                      active && "active",
-                      collapsed ? "justify-center px-0" : "justify-start px-3"
-                    )}
-                    title={collapsed ? item.name : undefined}
-                    aria-current={active ? "page" : undefined}
-                  >
-                    <Icon className="h-4 w-4 flex-shrink-0" />
-                    <span className={collapsed ? "hidden" : "flex-1"}>
-                      {trNav(item.name)}
-                    </span>
-                    {!collapsed && <Marque quoi={marqueur(item.href)} />}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
+          {/* ===== Sections titrées, dans l'ordre du document de menu ===== */}
+          {SECTIONS.map((section) => (
+            <div
+              key={section.titre}
+              className={replie ? "mt-2 border-t border-sidebar-border pt-2" : "mt-3"}
+            >
+              {!replie && (
+                <p className="px-3 pb-1 text-xs font-medium text-sidebar-muted/70">
+                  {trNav(section.titre)}
+                </p>
+              )}
+              <div className="space-y-1">{section.liens.map((item) => lienNav(item))}</div>
+            </div>
+          ))}
         </nav>
 
         {/* ===== Pied de sidebar ===== */}
         <div className="border-t border-sidebar-border p-3">
           <div className="space-y-1">
-            {/* Collapse — replie la sidebar (desktop) */}
-            {!isMobile && (
+            {lienNav(LIEN_PARAMETRES)}
+            {/* Collapse — replie la sidebar (grand écran seulement) */}
+            {!modeTiroir && (
               <button
                 onClick={() => setCollapsed((c) => !c)}
                 className={cn(
                   "nav-link w-full",
-                  collapsed ? "justify-center px-0" : "justify-start px-3"
+                  replie ? "justify-center px-0" : "justify-start px-3"
                 )}
-                title={collapsed ? trNav("Collapse") : undefined}
+                title={replie ? trNav("Expand") : undefined}
+                aria-label={replie ? trNav("Expand") : undefined}
               >
                 <ChevronsLeft
                   className={cn(
                     "h-4 w-4 flex-shrink-0 transition-transform",
-                    collapsed && "rotate-180"
+                    replie && "rotate-180"
                   )}
                 />
-                <span className={collapsed ? "hidden" : ""}>{trNav("Collapse")}</span>
+                <span className={replie ? "hidden" : ""}>{trNav("Collapse")}</span>
               </button>
             )}
           </div>
@@ -453,7 +540,7 @@ export default function AppLayout({
           // au lieu de remonter au milieu de l'écran. Sur une page longue,
           // rien ne change : il suit le contenu, sans rester collé à l'écran.
           "flex min-h-screen flex-col transition-[padding] duration-300",
-          collapsed ? "lg:pl-[64px] pl-0" : "lg:pl-[240px] pl-0",
+          replie ? "lg:pl-[64px] pl-0" : "lg:pl-[240px] pl-0",
           // A l'impression (export PDF), le menu est masque : la place qu'on
           // lui reservait deviendrait une marge blanche.
           "print:pl-0"
@@ -466,7 +553,14 @@ export default function AppLayout({
             <button
               onClick={toggleSidebar}
               className="rounded-md p-2 text-muted-foreground hover:bg-slate-100 hover:text-foreground dark:hover:bg-slate-800"
-              aria-label={isMobile ? "Ouvrir le menu" : "Réduire la navigation"}
+              aria-label={
+                modeTiroir
+                  ? "Ouvrir le menu"
+                  : replie
+                    ? "Déplier la navigation"
+                    : "Réduire la navigation"
+              }
+              aria-expanded={modeTiroir ? mobileOpen : !replie}
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -494,7 +588,8 @@ export default function AppLayout({
             >
               <Star className="h-5 w-5" />
               <span className="hidden text-xs font-medium md:inline">
-                Watchlist{aUnCompte ? ` (${WATCHED_COUNTRIES.length})` : ""}
+                {trNav("Watchlist")}
+                {aUnCompte ? ` (${WATCHED_COUNTRIES.length})` : ""}
               </span>
             </Link>
             <Link

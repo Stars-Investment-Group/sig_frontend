@@ -143,8 +143,11 @@
 
 @layer components {
   /* Navigation sidebar */
+  /* 36 px de haut au doigt (tiroir), 32 px à la souris : les sections
+     titrées de la barre (2026-12-12) doivent tenir sur un écran de 800 px
+     sans défiler. */
   .nav-link {
-    @apply flex items-center gap-3 py-2 text-sm font-medium rounded-lg
+    @apply flex items-center gap-3 py-2 lg:py-1.5 text-sm font-medium rounded-lg
       text-sidebar-muted transition-colors duration-150
       hover:bg-sidebar-accent hover:text-sidebar-accent-foreground;
   }

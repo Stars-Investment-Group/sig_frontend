@@ -44,7 +44,7 @@ const PAGES: { label: string; alias: string; href: string }[] = [
   { label: "Indicateurs", alias: "Indicators", href: "/indicators" },
   { label: "Marchés", alias: "Markets", href: "/markets" },
   { label: "Thèmes", alias: "Themes Explorer", href: "/themes" },
-  { label: "Tracker de Politique", alias: "Policy Tracker", href: "/policy" },
+  { label: "Tracker de politique", alias: "Policy Tracker", href: "/policy" },
   { label: "Calendrier", alias: "Calendar", href: "/calendar" },
   { label: "Alertes", alias: "Alerts", href: "/alerts" },
   { label: "Liste de suivi", alias: "Watchlist", href: "/watchlist" },
